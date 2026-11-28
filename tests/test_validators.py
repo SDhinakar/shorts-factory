@@ -167,8 +167,10 @@ class TestValidatorsAndSchemas(unittest.TestCase):
         self.assertEqual(pron["CERN"], "Surn")
 
         playbook = self._sample_playbook()
-        self.assertEqual(playbook["word_count_min"], 85)
-        self.assertEqual(playbook["word_count_max"], 115)
+        self.assertEqual(playbook["word_count_min"], 75)
+        self.assertEqual(playbook["word_count_max"], 120)
+        self.assertEqual(playbook["word_count_target_min"], 90)
+        self.assertEqual(playbook["word_count_target_max"], 110)
         self.assertEqual(playbook["veo_clip_count"], 4)
 
     def test_validator_accepts_valid_bundle(self):
@@ -209,6 +211,46 @@ class TestValidatorsAndSchemas(unittest.TestCase):
         self.assertIn("banned", joined.lower())
         self.assertIn("REJECTED claim", joined)
         self.assertIn("hook_max_words", joined)
+
+    def test_generate_script_one_shot_self_repair(self):
+        if self.mod_03 is None:
+            self.skipTest("requests not installed locally")
+        mod_02 = _load_module("02_generate_script.py", "mod_02")
+
+        valid_draft, valid_sb = self._valid_script_and_storyboard()
+        bad_output = {
+            "script_text": "Too short script.",
+            "narration_segments": [valid_draft["narration_segments"][0]],
+            "veo_clips": valid_sb["veo_clips"],
+            "visual_timeline": [valid_sb["visual_timeline"][0]],
+        }
+        repaired_output = {
+            "script_text": valid_draft["script_text"],
+            "narration_segments": valid_draft["narration_segments"],
+            "veo_clips": valid_sb["veo_clips"],
+            "visual_timeline": valid_sb["visual_timeline"],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            work_dir = Path(tmpdir)
+            (work_dir / "fact_check.json").write_text(
+                json.dumps(self._sample_fact_check()), encoding="utf-8"
+            )
+            with patch.object(
+                mod_02, "call_gemini_json", side_effect=[bad_output, repaired_output]
+            ) as gemini_mock:
+                repaired_draft, repaired_sb = mod_02.generate_script_and_storyboard(
+                    CONFIG_DIR, work_dir
+                )
+
+        self.assertEqual(gemini_mock.call_count, 2)
+        self.assertIn("outside required range", gemini_mock.call_args_list[1][0][0])
+        self.assertEqual(
+            self.mod_03.validate_production_bundle(
+                self._sample_fact_check(), repaired_draft, repaired_sb, self._sample_playbook()
+            ),
+            [],
+        )
 
     def test_radar_blocks_boost_only_candidates(self):
         if self.mod_01a is None:

@@ -1,8 +1,10 @@
 {
   "version": 1,
   "human_approval_required": true,
-  "word_count_min": 85,
-  "word_count_max": 115,
+  "word_count_min": 75,
+  "word_count_max": 120,
+  "word_count_target_min": 90,
+  "word_count_target_max": 110,
   "target_duration_sec": {
     "min": 35,
     "max": 50
