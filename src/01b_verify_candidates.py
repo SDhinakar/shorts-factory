@@ -141,6 +141,7 @@ def load_rss_cache(sources_cfg: dict[str, Any]) -> list[dict[str, Any]]:
                 cached.append(
                     {
                         **entry,
+                        "snippet": entry.get("summary") or entry.get("title", ""),
                         "tier_hint": int(feed.get("tier", 2)),
                         "resolver": "cached_rss",
                     }
@@ -319,14 +320,26 @@ def match_cached_rss(
     t1_hits: list[dict[str, Any]] = []
     t2_hits: list[dict[str, Any]] = []
     for entry in rss_cache:
-        haystack = f"{entry['title']} {entry['snippet']}".lower()
+        title = entry.get("title", "")
+        summary_or_snippet = entry.get("snippet") or entry.get("summary", "")
+        url = entry.get("url", "")
+        if not url:
+            continue
+        haystack = f"{title} {summary_or_snippet}".lower()
         overlap = sum(1 for k in kw_low if k in haystack)
         if overlap < 2:
             continue
-        if _domain_matches(entry["url"], tier1_domains, tier1_suffixes):
-            t1_hits.append(entry)
-        elif _domain_matches(entry["url"], tier2_domains):
-            t2_hits.append(entry)
+        normalized_entry = {
+            "url": url,
+            "title": title,
+            "snippet": summary_or_snippet or title,
+            "published_date": entry.get("published_date", ""),
+            "resolver": entry.get("resolver", "cached_rss"),
+        }
+        if _domain_matches(url, tier1_domains, tier1_suffixes):
+            t1_hits.append(normalized_entry)
+        elif _domain_matches(url, tier2_domains):
+            t2_hits.append(normalized_entry)
     return t1_hits, t2_hits
 
 

@@ -52,9 +52,9 @@
       "max_items_per_feed": 15,
       "feeds": [
         {"name": "NASA News", "tier": 1, "url": "https://www.nasa.gov/news-release/feed/"},
-        {"name": "ESA Space News", "tier": 1, "url": "https://www.esa.int/rssfeed/Our_Activities/Space_News"},
+        {"name": "ESA Top News", "tier": 1, "url": "https://www.esa.int/rssfeed/TopNews"},
         {"name": "Nature", "tier": 1, "url": "https://www.nature.com/nature.rss"},
-        {"name": "NIH News", "tier": 1, "url": "https://www.nih.gov/news-events/news-releases/feed"},
+        {"name": "NIH News", "tier": 1, "url": "https://www.nih.gov/news-releases/feed.xml"},
         {"name": "BBC Science", "tier": 2, "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
         {"name": "Ars Technica Science", "tier": 2, "url": "https://feeds.arstechnica.com/arstechnica/science"},
         {"name": "MIT Tech Review", "tier": 2, "url": "https://www.technologyreview.com/feed/"},

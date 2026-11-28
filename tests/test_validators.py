@@ -302,6 +302,49 @@ class TestValidatorsAndSchemas(unittest.TestCase):
         self.assertEqual(len(ev["tier2"]), 1)
         self.assertEqual(ev["tier2"][0]["resolver"], "google_news_rss")
 
+    def test_match_cached_rss_with_fetch_rss_entries_shape(self):
+        if self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+        import common
+
+        rss_xml = (
+            "<rss><channel>"
+            "<item>"
+            "<title>Subsea internet cables detect offshore earthquake waves</title>"
+            "<link>https://www.nature.com/articles/subsea-quake-test</link>"
+            "<description>Fiber optic seafloor cables measure seismic waves.</description>"
+            "<pubDate>Sat, 28 Nov 2026 08:00:00 GMT</pubDate>"
+            "</item>"
+            "<item>"
+            "<title>How internet cables on the sea floor sense earthquakes</title>"
+            "<link>https://www.bbc.com/news/science-environment-test</link>"
+            "<description>Researchers use subsea telecom cables as seismic sensors.</description>"
+            "<pubDate>Sat, 28 Nov 2026 09:00:00 GMT</pubDate>"
+            "</item>"
+            "</channel></rss>"
+        )
+        mock_resp = MagicMock(status_code=200, text=rss_xml)
+        with patch.object(common, "request_with_backoff", return_value=mock_resp):
+            entries = common.fetch_rss_entries("https://example.org/feed.xml")
+
+        # Pass raw fetch_rss_entries output directly (contains 'summary', not 'snippet')
+        self.assertNotIn("snippet", entries[0])
+        sources = json.loads((CONFIG_DIR / "sources.json").read_text(encoding="utf-8"))
+        t1_domains = [d for e in sources["tier1_primary"] for d in e["domains"]]
+        t2_domains = [d for e in sources["tier2_independent"] for d in e["domains"]]
+
+        t1_hits, t2_hits = self.mod_01b.match_cached_rss(
+            ["internet", "cables", "earthquake", "sea"],
+            entries,
+            t1_domains,
+            sources.get("tier1_suffixes", [".edu"]),
+            t2_domains,
+        )
+        self.assertEqual(len(t1_hits), 1)
+        self.assertEqual(t1_hits[0]["url"], "https://www.nature.com/articles/subsea-quake-test")
+        self.assertEqual(len(t2_hits), 1)
+        self.assertEqual(t2_hits[0]["url"], "https://www.bbc.com/news/science-environment-test")
+
     def test_commercial_alignment_guard_and_ctc_viterbi(self):
         if self.mod_04 is None:
             self.skipTest("onnxruntime/numpy/huggingface_hub not installed locally")
