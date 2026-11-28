@@ -36,8 +36,53 @@ def run_stateless_auditor(
         "- unsupported_segments (array of integer segment_index values)\n"
     )
     return call_gemini_json(
-        prompt, system_instruction=system_instruction, thinking_level="LOW"
+        prompt,
+        system_instruction=system_instruction,
+        default_model="gemini-3.5-flash-lite",
+        default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
+        thinking_level="LOW",
     )
+
+
+def revise_flagged_segments(
+    fact_check: dict[str, Any],
+    script_draft: dict[str, Any],
+    audit: dict[str, Any],
+    playbook: dict[str, Any],
+) -> dict[str, Any]:
+    """Perform a 1-shot targeted rewrite of Auditor-flagged segments strictly within fact_check.json."""
+    system_instruction = (
+        "You are a precision science script editor. Rewrite ONLY the flagged narration segment(s) "
+        "so every statement is strictly and conservatively supported by VERIFIED entries (or explicitly "
+        "framed as a hypothesis if citing a HYPOTHESIS entry) in fact_check.json. "
+        "Keep unflagged segments unchanged and preserve segment_index values. Return strict JSON."
+    )
+    prompt = (
+        f"FACT CHECK LEDGER:\n{json.dumps(fact_check['claims'], indent=2)}\n\n"
+        f"AUDITOR ISSUES:\n{json.dumps(audit.get('issues', []), indent=2)}\n\n"
+        f"UNSUPPORTED SEGMENTS:\n{json.dumps(audit.get('unsupported_segments', []), indent=2)}\n\n"
+        f"CURRENT NARRATION SEGMENTS:\n{json.dumps(script_draft.get('narration_segments', []), indent=2)}\n\n"
+        f"CONSTRAINTS:\n"
+        f"- Total script word count must remain within [{playbook.get('word_count_min', 75)}, {playbook.get('word_count_max', 120)}].\n"
+        f"- Segment 0 (Sentence 1) must remain <= {playbook.get('pacing_rules', {}).get('hook_max_words', 14)} words.\n"
+        f"- Keep the exact same number of segments and segment_index values.\n\n"
+        "Return JSON with key 'narration_segments': array of {segment_index, text, claim_ids, contains_hypothesis}."
+    )
+    revised = call_gemini_json(
+        prompt,
+        system_instruction=system_instruction,
+        default_model="gemini-3.5-flash-lite",
+        default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
+        thinking_level="LOW",
+    )
+    new_segments = revised.get("narration_segments") or script_draft.get("narration_segments", [])
+    rebuilt_text = normalize_whitespace(" ".join(seg.get("text", "") for seg in new_segments))
+    return {
+        **script_draft,
+        "script_text": rebuilt_text,
+        "word_count": count_words(rebuilt_text),
+        "narration_segments": new_segments,
+    }
 
 
 def validate_production_bundle(
@@ -194,21 +239,34 @@ def validate_production_bundle(
 
 
 def verify_script_bundle(config_dir: Path, work_dir: Path) -> dict[str, Any]:
-    """Run stateless Gemini audit and deterministic Python validator; exit non-zero on failure."""
+    """Run stateless Gemini audit (with 1-shot targeted revision) and deterministic validator."""
     fact_check = load_json(work_dir / "fact_check.json")
     script_draft = load_json(work_dir / "script_draft.json")
     storyboard = load_json(work_dir / "storyboard.json")
     playbook = load_json(config_dir / "playbook.json")
 
     audit = run_stateless_auditor(fact_check, script_draft)
-    errors = validate_production_bundle(fact_check, script_draft, storyboard, playbook)
+    revision_attempted = False
 
+    if not audit.get("approved", False):
+        print(
+            f"[WARN] Stateless Auditor flagged {len(audit.get('issues', []))} issue(s); "
+            "running 1-shot targeted segment revision...",
+            flush=True,
+        )
+        revision_attempted = True
+        script_draft = revise_flagged_segments(fact_check, script_draft, audit, playbook)
+        save_json(work_dir / "script_draft.json", script_draft)
+        audit = run_stateless_auditor(fact_check, script_draft)
+
+    errors = validate_production_bundle(fact_check, script_draft, storyboard, playbook)
     if not audit.get("approved", False):
         for issue in audit.get("issues", ["Stateless Gemini auditor rejected the script."]):
             errors.append(f"Auditor: {issue}")
 
     report = {
         "audit": audit,
+        "revision_attempted": revision_attempted,
         "deterministic_errors": errors,
         "passed": len(errors) == 0,
     }

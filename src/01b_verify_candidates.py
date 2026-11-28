@@ -586,7 +586,11 @@ def extract_claim_ledger(
         "- status ('VERIFIED' | 'HYPOTHESIS' | 'REJECTED')\n"
     )
     result = call_gemini_json(
-        prompt, system_instruction=system_instruction, thinking_level="LOW"
+        prompt,
+        system_instruction=system_instruction,
+        default_model="gemini-3.5-flash-lite",
+        default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
+        thinking_level="LOW",
     )
     claims = result.get("claims", [])
     valid_urls = {item["url"] for item in t1_compact + t2_compact}

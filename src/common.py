@@ -201,17 +201,23 @@ def request_with_backoff(
     raise last_exc
 
 
-def _resolve_gemini_model_chain(primary_override: str | None = None) -> list[str]:
+def _resolve_gemini_model_chain(
+    primary_override: str | None = None,
+    *,
+    default_model: str | None = None,
+    default_fallbacks: list[str] | None = None,
+) -> list[str]:
     primary = (
         primary_override
         or (os.environ.get("GEMINI_MODEL") or "").strip()
+        or default_model
         or DEFAULT_GEMINI_MODEL
     )
     raw_fallbacks = (os.environ.get("GEMINI_FALLBACK_MODELS") or "").strip()
     fallbacks = (
         [m.strip() for m in raw_fallbacks.split(",") if m.strip()]
         if raw_fallbacks
-        else list(DEFAULT_GEMINI_FALLBACK_MODELS)
+        else list(default_fallbacks if default_fallbacks is not None else DEFAULT_GEMINI_FALLBACK_MODELS)
     )
     chain: list[str] = []
     for m in [primary, *fallbacks]:
@@ -233,6 +239,8 @@ def call_gemini_json(
     system_instruction: str,
     api_key: str | None = None,
     model: str | None = None,
+    default_model: str | None = None,
+    default_fallbacks: list[str] | None = None,
     thinking_level: str = "LOW",
     timeout_sec: float = 120.0,
 ) -> dict[str, Any]:
@@ -251,7 +259,9 @@ def call_gemini_json(
         "Content-Type": "application/json",
         "x-goog-api-key": key,
     }
-    model_chain = _resolve_gemini_model_chain(model)
+    model_chain = _resolve_gemini_model_chain(
+        model, default_model=default_model, default_fallbacks=default_fallbacks
+    )
     last_error: Exception | None = None
 
     for idx, candidate_model in enumerate(model_chain):

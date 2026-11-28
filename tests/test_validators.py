@@ -476,6 +476,78 @@ class TestValidatorsAndSchemas(unittest.TestCase):
         self.assertIn("thinkingConfig", req_mock.call_args_list[0][1]["json"]["generationConfig"])
         self.assertNotIn("thinkingConfig", req_mock.call_args_list[1][1]["json"]["generationConfig"])
 
+        # Verify 01b and 03 default to gemini-3.5-flash-lite to save 3.8-flash quota, and log HTTP 429 accurately
+        resp_429 = MagicMock(status_code=429, headers={}, text="rate limited")
+        with patch.dict(
+            os.environ,
+            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "", "GEMINI_FALLBACK_MODELS": ""},
+            clear=False,
+        ):
+            with patch.object(
+                common.requests, "request", side_effect=[resp_429, resp_429, resp_429, resp_200]
+            ) as req_mock:
+                with patch.object(common.time, "sleep"):
+                    out_429 = common.call_gemini_json(
+                        "hi",
+                        system_instruction="sys",
+                        default_model="gemini-3.5-flash-lite",
+                        default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
+                        thinking_level="LOW",
+                    )
+        self.assertEqual(out_429, {"claims": []})
+        self.assertIn("/gemini-3.5-flash-lite:generateContent", req_mock.call_args_list[0][0][1])
+        self.assertIn("/gemini-3.8-flash:generateContent", req_mock.call_args_list[3][0][1])
+
+    def test_verify_script_one_shot_auditor_revision(self):
+        if self.mod_03 is None:
+            self.skipTest("requests not installed locally")
+
+        script_draft, storyboard = self._valid_script_and_storyboard()
+        fact_check = self._sample_fact_check()
+        revised_segments = list(script_draft["narration_segments"])
+        revised_segments[4] = {
+            **revised_segments[4],
+            "text": "Scientists hypothesize hydrothermal vents might exist on its dark seafloor, though spacecraft have not confirmed them.",
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            work_dir = Path(tmpdir)
+            (work_dir / "fact_check.json").write_text(json.dumps(fact_check), encoding="utf-8")
+            (work_dir / "script_draft.json").write_text(json.dumps(script_draft), encoding="utf-8")
+            (work_dir / "storyboard.json").write_text(json.dumps(storyboard), encoding="utf-8")
+
+            with patch.object(
+                self.mod_03,
+                "call_gemini_json",
+                side_effect=[
+                    {"approved": False, "issues": ["Segment 4 overstates"], "unsupported_segments": [4]},
+                    {"narration_segments": revised_segments},
+                    {"approved": True, "issues": [], "unsupported_segments": []},
+                ],
+            ) as gemini_mock:
+                report = self.mod_03.verify_script_bundle(CONFIG_DIR, work_dir)
+
+            self.assertTrue(report["passed"])
+            self.assertTrue(report["revision_attempted"])
+            self.assertEqual(gemini_mock.call_count, 3)
+            self.assertEqual(gemini_mock.call_args_list[0][1]["default_model"], "gemini-3.5-flash-lite")
+            saved_draft = json.loads((work_dir / "script_draft.json").read_text(encoding="utf-8"))
+            self.assertIn("might exist", saved_draft["script_text"])
+
+            # Verify fail-closed if second audit still rejects
+            with patch.object(
+                self.mod_03,
+                "call_gemini_json",
+                side_effect=[
+                    {"approved": False, "issues": ["Still overstated"], "unsupported_segments": [4]},
+                    {"narration_segments": revised_segments},
+                    {"approved": False, "issues": ["Still overstated after revision"], "unsupported_segments": [4]},
+                ],
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    self.mod_03.verify_script_bundle(CONFIG_DIR, work_dir)
+                self.assertEqual(ctx.exception.code, 1)
+
     def test_extract_claim_ledger_caps_evidence_and_snippets(self):
         if self.mod_01b is None:
             self.skipTest("requests not installed locally")
