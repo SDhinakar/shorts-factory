@@ -13,7 +13,14 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from common import call_gemini_json, count_words, load_json, normalize_whitespace, save_json
+from common import (
+    call_gemini_json,
+    count_words,
+    load_json,
+    normalize_whitespace,
+    save_json,
+    unwrap_gemini_dict,
+)
 
 
 def run_stateless_auditor(
@@ -35,13 +42,14 @@ def run_stateless_auditor(
         "- issues (array of strings; empty if approved)\n"
         "- unsupported_segments (array of integer segment_index values)\n"
     )
-    return call_gemini_json(
+    raw_audit = call_gemini_json(
         prompt,
         system_instruction=system_instruction,
         default_model="gemini-3.5-flash-lite",
         default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
         thinking_level="LOW",
     )
+    return unwrap_gemini_dict(raw_audit, context="Stage 03 stateless auditor")
 
 
 def revise_flagged_segments(
@@ -68,14 +76,22 @@ def revise_flagged_segments(
         f"- Keep the exact same number of segments and segment_index values.\n\n"
         "Return JSON with key 'narration_segments': array of {segment_index, text, claim_ids, contains_hypothesis}."
     )
-    revised = call_gemini_json(
+    revised_raw = call_gemini_json(
         prompt,
         system_instruction=system_instruction,
         default_model="gemini-3.5-flash-lite",
         default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
         thinking_level="LOW",
     )
-    new_segments = revised.get("narration_segments") or script_draft.get("narration_segments", [])
+    if isinstance(revised_raw, list) and not (
+        len(revised_raw) == 1 and isinstance(revised_raw[0], dict) and "narration_segments" in revised_raw[0]
+    ):
+        new_segments = revised_raw
+    else:
+        revised_dict = unwrap_gemini_dict(revised_raw, context="Stage 03 segment revision")
+        new_segments = revised_dict.get("narration_segments") or script_draft.get(
+            "narration_segments", []
+        )
     rebuilt_text = normalize_whitespace(" ".join(seg.get("text", "") for seg in new_segments))
     return {
         **script_draft,

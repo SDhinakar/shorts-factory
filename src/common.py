@@ -233,6 +233,15 @@ def _supports_thinking_config(model_name: str) -> bool:
     return any(tag in low for tag in ("3.8", "3.9", "3.6", "2.5"))
 
 
+def unwrap_gemini_dict(result: Any, *, context: str = "Gemini response") -> dict[str, Any]:
+    """Ensure a Gemini JSON response is a dict, unwrapping a single-element list wrapper."""
+    if isinstance(result, dict):
+        return result
+    if isinstance(result, list) and len(result) == 1 and isinstance(result[0], dict):
+        return result[0]
+    raise ValueError(f"{context} expected a JSON object, got {type(result).__name__}.")
+
+
 def call_gemini_json(
     prompt: str,
     *,
@@ -243,7 +252,7 @@ def call_gemini_json(
     default_fallbacks: list[str] | None = None,
     thinking_level: str = "LOW",
     timeout_sec: float = 120.0,
-) -> dict[str, Any]:
+) -> Any:
     """Run a stateless Gemini REST call with 503/429 backoff and model fallback chain."""
     key = api_key or os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:

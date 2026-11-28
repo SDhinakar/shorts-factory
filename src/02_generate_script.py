@@ -13,7 +13,14 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from common import call_gemini_json, count_words, load_json, normalize_whitespace, save_json
+from common import (
+    call_gemini_json,
+    count_words,
+    load_json,
+    normalize_whitespace,
+    save_json,
+    unwrap_gemini_dict,
+)
 
 
 def _load_validator():
@@ -93,9 +100,10 @@ def generate_script_and_storyboard(config_dir: Path, work_dir: Path) -> tuple[di
         "crop_box (for closeup_crop), diagram_spec (for animated_diagram), callout_text (for kinetic_text)}\n"
     )
 
-    output = call_gemini_json(
+    raw_output = call_gemini_json(
         prompt, system_instruction=system_instruction, thinking_level="MEDIUM"
     )
+    output = unwrap_gemini_dict(raw_output, context="Stage 02 scriptwriter")
     script_draft, storyboard = _build_draft_and_storyboard(output, fact_check)
 
     validate_bundle = _load_validator()
@@ -115,9 +123,10 @@ def generate_script_and_storyboard(config_dir: Path, work_dir: Path) -> tuple[di
             f"PREVIOUS DRAFT:\n{json.dumps(output, ensure_ascii=False)}\n\n"
             "Return the complete repaired JSON with the exact same 4 top-level keys."
         )
-        repaired_output = call_gemini_json(
+        raw_repaired = call_gemini_json(
             repair_prompt, system_instruction=system_instruction, thinking_level="MEDIUM"
         )
+        repaired_output = unwrap_gemini_dict(raw_repaired, context="Stage 02 self-repair")
         script_draft, storyboard = _build_draft_and_storyboard(repaired_output, fact_check)
         remaining_errors = validate_bundle(fact_check, script_draft, storyboard, playbook)
         if remaining_errors:

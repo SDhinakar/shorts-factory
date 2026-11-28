@@ -548,6 +548,48 @@ class TestValidatorsAndSchemas(unittest.TestCase):
                     self.mod_03.verify_script_bundle(CONFIG_DIR, work_dir)
                 self.assertEqual(ctx.exception.code, 1)
 
+    def test_gemini_list_responses_handled_defensively(self):
+        if self.mod_01b is None or self.mod_03 is None:
+            self.skipTest("requests not installed locally")
+        import common
+
+        evidence = {
+            "tier1": [{"url": "https://science.nasa.gov/0", "title": "T1", "snippet": "Europa ocean"}],
+            "tier2": [{"url": "https://www.bbc.com/0", "title": "T2", "snippet": "Europa news"}],
+        }
+        top_level_list = [
+            {
+                "claim_id": "c1",
+                "claim": "Europa has a subsurface ocean.",
+                "source_url": "https://science.nasa.gov/0",
+                "published_date": "2026-11-28",
+                "tier": 1,
+                "status": "VERIFIED",
+            }
+        ]
+        with patch.object(self.mod_01b, "call_gemini_json", return_value=top_level_list):
+            claims = self.mod_01b.extract_claim_ledger({"topic_title": "Europa"}, evidence)
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0]["status"], "VERIFIED")
+
+        # Single-element list wrapper unwrapping + invalid schema rejection
+        self.assertEqual(common.unwrap_gemini_dict([{"approved": True}]), {"approved": True})
+        with self.assertRaises(ValueError):
+            common.unwrap_gemini_dict([{"a": 1}, {"b": 2}])
+        with self.assertRaises(ValueError):
+            common.unwrap_gemini_dict("not-a-dict")
+
+        # Auditor unwraps single-element list wrapper
+        with patch.object(
+            self.mod_03,
+            "call_gemini_json",
+            return_value=[{"approved": True, "issues": [], "unsupported_segments": []}],
+        ):
+            audit = self.mod_03.run_stateless_auditor(
+                self._sample_fact_check(), self._valid_script_and_storyboard()[0]
+            )
+            self.assertTrue(audit["approved"])
+
     def test_extract_claim_ledger_caps_evidence_and_snippets(self):
         if self.mod_01b is None:
             self.skipTest("requests not installed locally")

@@ -592,10 +592,25 @@ def extract_claim_ledger(
         default_fallbacks=["gemini-3.8-flash", "gemini-3.6-flash"],
         thinking_level="LOW",
     )
-    claims = result.get("claims", [])
+    if isinstance(result, list):
+        if len(result) == 1 and isinstance(result[0], dict) and "claims" in result[0]:
+            claims = result[0].get("claims", [])
+        else:
+            claims = result
+    elif isinstance(result, dict):
+        claims = result.get("claims", [])
+    else:
+        raise ValueError(
+            f"Tier 3 claim ledger expected JSON list or dict, got {type(result).__name__}."
+        )
+    if not isinstance(claims, list):
+        raise ValueError(f"Tier 3 'claims' field must be a list, got {type(claims).__name__}.")
+
     valid_urls = {item["url"] for item in t1_compact + t2_compact}
     sanitized: list[dict[str, Any]] = []
     for idx, cl in enumerate(claims, start=1):
+        if not isinstance(cl, dict):
+            continue
         status = str(cl.get("status", "REJECTED")).upper()
         if status not in {"VERIFIED", "HYPOTHESIS", "REJECTED"}:
             status = "REJECTED"
@@ -608,7 +623,7 @@ def extract_claim_ledger(
                 "claim": normalize_whitespace(cl.get("claim", "")),
                 "source_url": src_url,
                 "published_date": cl.get("published_date", "UNKNOWN"),
-                "tier": int(cl.get("tier", 2)),
+                "tier": int(cl.get("tier") or 2),
                 "status": status,
             }
         )
