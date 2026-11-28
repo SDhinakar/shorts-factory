@@ -15,8 +15,10 @@ from typing import Any
 import requests
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+FAILOVER_STATUS_CODES = {429, 503}
 ALLOWED_THINKING_LEVELS = {"LOW", "MEDIUM", "HIGH"}
 
 
@@ -145,6 +147,7 @@ def request_with_backoff(
     *,
     max_retries: int = 2,
     base_delay_sec: float = 1.5,
+    backoff_multiplier: float = 2.0,
     max_delay_sec: float = 15.0,
     timeout_sec: float = 30.0,
     session: requests.Session | None = None,
@@ -163,7 +166,7 @@ def request_with_backoff(
                 raise
             delay = min(
                 max_delay_sec,
-                base_delay_sec * (2**attempt) + random.uniform(0.0, 0.5),
+                base_delay_sec * (backoff_multiplier**attempt) + random.uniform(0.0, 0.5),
             )
             print(
                 f"[WARN] Request error for {url}: {exc}; retrying in {delay:.1f}s "
@@ -185,7 +188,7 @@ def request_with_backoff(
         else:
             delay = min(
                 max_delay_sec,
-                base_delay_sec * (2**attempt) + random.uniform(0.0, 0.6),
+                base_delay_sec * (backoff_multiplier**attempt) + random.uniform(0.0, 0.6),
             )
         print(
             f"[WARN] HTTP {response.status_code} from {url}; retrying in {delay:.1f}s "
@@ -198,6 +201,32 @@ def request_with_backoff(
     raise last_exc
 
 
+def _resolve_gemini_model_chain(primary_override: str | None = None) -> list[str]:
+    primary = (
+        primary_override
+        or (os.environ.get("GEMINI_MODEL") or "").strip()
+        or DEFAULT_GEMINI_MODEL
+    )
+    raw_fallbacks = (os.environ.get("GEMINI_FALLBACK_MODELS") or "").strip()
+    fallbacks = (
+        [m.strip() for m in raw_fallbacks.split(",") if m.strip()]
+        if raw_fallbacks
+        else list(DEFAULT_GEMINI_FALLBACK_MODELS)
+    )
+    chain: list[str] = []
+    for m in [primary, *fallbacks]:
+        if m and m not in chain:
+            chain.append(m)
+    return chain
+
+
+def _supports_thinking_config(model_name: str) -> bool:
+    low = model_name.lower()
+    if "lite" in low or "3.5" in low:
+        return False
+    return any(tag in low for tag in ("3.8", "3.9", "3.6", "2.5"))
+
+
 def call_gemini_json(
     prompt: str,
     *,
@@ -207,7 +236,7 @@ def call_gemini_json(
     thinking_level: str = "LOW",
     timeout_sec: float = 120.0,
 ) -> dict[str, Any]:
-    """Run a stateless Gemini REST call returning parsed JSON."""
+    """Run a stateless Gemini REST call with 503/429 backoff and model fallback chain."""
     key = api_key or os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set.")
@@ -218,53 +247,117 @@ def call_gemini_json(
             f"Invalid thinking_level '{thinking_level}'; must be one of {sorted(ALLOWED_THINKING_LEVELS)} (never MINIMAL)."
         )
 
-    chosen_model = (
-        model
-        or (os.environ.get("GEMINI_MODEL") or "").strip()
-        or DEFAULT_GEMINI_MODEL
-    )
-    url = f"{GEMINI_API_BASE}/{chosen_model}:generateContent"
-
-    generation_config: dict[str, Any] = {
-        "responseMimeType": "application/json",
-        "thinkingConfig": {"thinkingLevel": level},
-    }
-
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": generation_config,
-    }
     headers = {
         "Content-Type": "application/json",
         "x-goog-api-key": key,
     }
+    model_chain = _resolve_gemini_model_chain(model)
+    last_error: Exception | None = None
 
-    print(
-        f"[INFO] Calling Gemini ({chosen_model}, thinkingLevel={level}, timeout={timeout_sec:.0f}s)...",
-        flush=True,
-    )
-    response = request_with_backoff(
-        "POST", url, headers=headers, json=payload, max_retries=2, timeout_sec=timeout_sec
-    )
-    if response.status_code >= 400:
-        raise RuntimeError(
-            f"Gemini API error HTTP {response.status_code}: {response.text[:400]}"
+    for idx, candidate_model in enumerate(model_chain):
+        url = f"{GEMINI_API_BASE}/{candidate_model}:generateContent"
+        generation_config: dict[str, Any] = {
+            "responseMimeType": "application/json",
+        }
+        use_thinking = _supports_thinking_config(candidate_model)
+        if use_thinking:
+            generation_config["thinkingConfig"] = {"thinkingLevel": level}
+
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_instruction}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": generation_config,
+        }
+
+        print(
+            f"[INFO] Calling Gemini ({candidate_model}, thinkingLevel={level if use_thinking else 'none'}, "
+            f"timeout={timeout_sec:.0f}s)...",
+            flush=True,
         )
+        try:
+            response = request_with_backoff(
+                "POST",
+                url,
+                headers=headers,
+                json=payload,
+                max_retries=2,
+                base_delay_sec=5.0,
+                backoff_multiplier=2.4,
+                max_delay_sec=15.0,
+                timeout_sec=timeout_sec,
+            )
+        except requests.RequestException as exc:
+            last_error = RuntimeError(f"Gemini request failed on {candidate_model}: {exc}")
+            if idx + 1 < len(model_chain):
+                print(
+                    f"[WARN] {candidate_model} request error ({exc}); falling back to {model_chain[idx + 1]}...",
+                    flush=True,
+                )
+                continue
+            raise last_error from exc
 
-    body = response.json()
-    candidates = body.get("candidates") or []
-    if not candidates:
-        raise RuntimeError(f"Gemini returned no candidates: {body}")
+        # Compatibility fallback: strip thinkingConfig cleanly if an override model rejects it with HTTP 400.
+        if (
+            response.status_code == 400
+            and use_thinking
+            and any(tok in response.text for tok in ("thinkingConfig", "thinkingLevel", "Unknown name"))
+        ):
+            print(
+                f"[WARN] {candidate_model} rejected thinkingConfig (HTTP 400); retrying without thinkingConfig.",
+                flush=True,
+            )
+            compat_payload = {
+                **payload,
+                "generationConfig": {
+                    k: v for k, v in generation_config.items() if k != "thinkingConfig"
+                },
+            }
+            response = request_with_backoff(
+                "POST",
+                url,
+                headers=headers,
+                json=compat_payload,
+                max_retries=2,
+                base_delay_sec=5.0,
+                backoff_multiplier=2.4,
+                max_delay_sec=15.0,
+                timeout_sec=timeout_sec,
+            )
 
-    parts = candidates[0].get("content", {}).get("parts", [])
-    raw_text = "".join(part.get("text", "") for part in parts).strip()
-    if not raw_text:
-        raise RuntimeError("Gemini candidate contained empty text.")
+        if response.status_code in FAILOVER_STATUS_CODES or response.status_code >= 500:
+            last_error = RuntimeError(
+                f"Gemini API error HTTP {response.status_code} on {candidate_model}: {response.text[:400]}"
+            )
+            if idx + 1 < len(model_chain):
+                print(
+                    f"[WARN] {candidate_model} returned HTTP {response.status_code}; "
+                    f"falling back to {model_chain[idx + 1]}...",
+                    flush=True,
+                )
+                continue
+            raise last_error
 
-    # Strip accidental markdown fences if model emitted them despite responseMimeType.
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.DOTALL).strip()
-    return json.loads(cleaned)
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Gemini API error HTTP {response.status_code} on {candidate_model}: {response.text[:400]}"
+            )
+
+        body = response.json()
+        candidates = body.get("candidates") or []
+        if not candidates:
+            raise RuntimeError(f"Gemini ({candidate_model}) returned no candidates: {body}")
+
+        parts = candidates[0].get("content", {}).get("parts", [])
+        raw_text = "".join(part.get("text", "") for part in parts).strip()
+        if not raw_text:
+            raise RuntimeError(f"Gemini ({candidate_model}) candidate contained empty text.")
+
+        # Strip accidental markdown fences if model emitted them despite responseMimeType.
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.DOTALL).strip()
+        return json.loads(cleaned)
+
+    assert last_error is not None
+    raise last_error
 
 
 def check_actions_minutes_budget(

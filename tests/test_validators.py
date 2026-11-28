@@ -379,6 +379,61 @@ class TestValidatorsAndSchemas(unittest.TestCase):
             with self.assertRaises(ValueError):
                 common.call_gemini_json("hi", system_instruction="sys", thinking_level="MINIMAL")
 
+    def test_gemini_503_failover_chain_and_thinking_compat(self):
+        if self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+        import common
+
+        resp_503 = MagicMock(status_code=503, headers={}, text="high demand")
+        resp_200 = MagicMock(status_code=200, headers={})
+        resp_200.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": '{"claims": []}'}]}}]
+        }
+
+        # Mock HTTP 503 across primary retries (3 requests: initial + 2 retries), then 200 on fallback
+        with patch.dict(
+            os.environ,
+            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "", "GEMINI_FALLBACK_MODELS": ""},
+            clear=False,
+        ):
+            with patch.object(
+                common.requests, "request", side_effect=[resp_503, resp_503, resp_503, resp_200]
+            ) as req_mock:
+                with patch.object(common.time, "sleep") as sleep_mock:
+                    out = common.call_gemini_json("hi", system_instruction="sys", thinking_level="LOW")
+
+        self.assertEqual(out, {"claims": []})
+        self.assertEqual(req_mock.call_count, 4)
+        # First 3 calls hit gemini-3.8-flash with thinkingConfig; 4th hits gemini-3.5-flash-lite without it
+        self.assertIn("/gemini-3.8-flash:generateContent", req_mock.call_args_list[0][0][1])
+        self.assertIn("thinkingConfig", req_mock.call_args_list[0][1]["json"]["generationConfig"])
+        self.assertIn("/gemini-3.5-flash-lite:generateContent", req_mock.call_args_list[3][0][1])
+        self.assertNotIn("thinkingConfig", req_mock.call_args_list[3][1]["json"]["generationConfig"])
+        # Verify wider ~5s and ~12s retry sleeps on primary 503s
+        sleeps = [c[0][0] for c in sleep_mock.call_args_list]
+        self.assertEqual(len(sleeps), 2)
+        self.assertGreaterEqual(sleeps[0], 5.0)
+        self.assertGreaterEqual(sleeps[1], 12.0)
+        self.assertLessEqual(sleeps[1], 15.0)
+
+        # Verify reactive HTTP 400 strip of thinkingConfig on a custom override model
+        resp_400 = MagicMock(
+            status_code=400, headers={}, text="Unknown name 'thinkingConfig' in generationConfig"
+        )
+        with patch.dict(
+            os.environ,
+            {"GEMINI_API_KEY": "test-key", "GEMINI_FALLBACK_MODELS": "gemini-3.6-flash"},
+            clear=False,
+        ):
+            with patch.object(common.requests, "request", side_effect=[resp_400, resp_200]) as req_mock:
+                out2 = common.call_gemini_json(
+                    "hi", system_instruction="sys", model="custom-3.8-experimental", thinking_level="LOW"
+                )
+        self.assertEqual(out2, {"claims": []})
+        self.assertEqual(req_mock.call_count, 2)
+        self.assertIn("thinkingConfig", req_mock.call_args_list[0][1]["json"]["generationConfig"])
+        self.assertNotIn("thinkingConfig", req_mock.call_args_list[1][1]["json"]["generationConfig"])
+
     def test_extract_claim_ledger_caps_evidence_and_snippets(self):
         if self.mod_01b is None:
             self.skipTest("requests not installed locally")
