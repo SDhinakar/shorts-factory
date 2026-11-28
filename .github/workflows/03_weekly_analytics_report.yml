@@ -14,6 +14,9 @@ permissions:
   pull-requests: write
   actions: read
 
+env:
+  PYTHONUNBUFFERED: "1"
+
 jobs:
   weekly_analytics:
     name: YouTube Analytics & Playbook Proposal PR

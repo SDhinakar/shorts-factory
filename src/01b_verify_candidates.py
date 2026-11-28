@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -344,9 +345,13 @@ def match_cached_rss(
 
 
 def _query_gdelt_for_domains(
-    keywords: list[str], domains: list[str], maxrecords: int = 10
+    keywords: list[str],
+    domains: list[str],
+    maxrecords: int = 10,
+    *,
+    gdelt_state: dict[str, bool] | None = None,
 ) -> list[dict[str, Any]]:
-    if not keywords:
+    if not keywords or (gdelt_state and gdelt_state.get("disabled")):
         return []
     kw_expr = " ".join(keywords[:5])
     domain_expr = " OR ".join(f"domain:{d}" for d in domains[:10])
@@ -366,12 +371,27 @@ def _query_gdelt_for_domains(
             timeout_sec=HTTP_TIMEOUT_SEC,
             max_retries=1,
         )
+        if resp.status_code == 429 or resp.status_code >= 500:
+            print(
+                f"[WARN] GDELT lookup returned HTTP {resp.status_code} for '{kw_expr}'; "
+                "disabling further GDELT fallbacks for this run.",
+                flush=True,
+            )
+            if gdelt_state is not None:
+                gdelt_state["disabled"] = True
+            return []
         if resp.status_code != 200:
-            print(f"[DEBUG] GDELT lookup HTTP {resp.status_code} for '{kw_expr}'.")
+            print(f"[DEBUG] GDELT lookup HTTP {resp.status_code} for '{kw_expr}'.", flush=True)
             return []
         return resp.json().get("articles", [])
     except Exception as exc:  # noqa: BLE001
-        print(f"[DEBUG] GDELT lookup miss for '{kw_expr}': {exc}")
+        print(
+            f"[WARN] GDELT lookup timed out/failed for '{kw_expr}' ({exc}); "
+            "disabling further GDELT fallbacks for this run.",
+            flush=True,
+        )
+        if gdelt_state is not None:
+            gdelt_state["disabled"] = True
         return []
 
 
@@ -381,6 +401,7 @@ def collect_tier_evidence(
     *,
     rss_cache: list[dict[str, Any]] | None = None,
     gnews_cache: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]] | None = None,
+    gdelt_state: dict[str, bool] | None = None,
     enable_network_lookups: bool = True,
 ) -> dict[str, Any]:
     """Gather Tier 1 primary and Tier 2 independent outlet evidence for a candidate."""
@@ -459,8 +480,10 @@ def collect_tier_evidence(
         if not tier1_hits:
             _add_t1(search_crossref_works(keywords))
 
-        # 6. Fast GDELT fallback only if still missing Tier 1 or Tier 2
-        if not tier1_hits:
+        # 6. Fast GDELT fallback only if still missing Tier 1 or Tier 2 (circuit-broken on timeout/429)
+        if gdelt_state is None:
+            gdelt_state = {"disabled": False}
+        if not tier1_hits and not gdelt_state.get("disabled"):
             _add_t1(
                 [
                     {
@@ -470,10 +493,12 @@ def collect_tier_evidence(
                         "published_date": art.get("seendate", ""),
                         "resolver": "gdelt",
                     }
-                    for art in _query_gdelt_for_domains(keywords, tier1_domains)
+                    for art in _query_gdelt_for_domains(
+                        keywords, tier1_domains, gdelt_state=gdelt_state
+                    )
                 ]
             )
-        if not tier2_hits:
+        if not tier2_hits and not gdelt_state.get("disabled"):
             _add_t2(
                 [
                     {
@@ -483,7 +508,9 @@ def collect_tier_evidence(
                         "published_date": art.get("seendate", ""),
                         "resolver": "gdelt",
                     }
-                    for art in _query_gdelt_for_domains(keywords, tier2_domains)
+                    for art in _query_gdelt_for_domains(
+                        keywords, tier2_domains, gdelt_state=gdelt_state
+                    )
                 ]
             )
 
@@ -519,10 +546,28 @@ def collect_tier_evidence(
     }
 
 
+def _compact_evidence_items(items: list[dict[str, Any]], limit: int, max_snippet_chars: int = 1000) -> list[dict[str, str]]:
+    compact: list[dict[str, str]] = []
+    for item in items[:limit]:
+        raw_snippet = item.get("snippet") or item.get("summary") or item.get("title") or ""
+        compact.append(
+            {
+                "url": str(item.get("url", "")),
+                "title": str(item.get("title", ""))[:240],
+                "snippet": normalize_whitespace(str(raw_snippet))[:max_snippet_chars],
+                "published_date": str(item.get("published_date", "UNKNOWN")),
+            }
+        )
+    return compact
+
+
 def extract_claim_ledger(
     candidate: dict[str, Any], evidence: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """Tier 3: Ask Gemini to extract atomic claims strictly grounded in Tier 1 & Tier 2 evidence."""
+    """Tier 3: Ask Gemini to extract atomic claims strictly grounded in capped Tier 1 & Tier 2 evidence."""
+    t1_compact = _compact_evidence_items(evidence.get("tier1", []), limit=3, max_snippet_chars=1000)
+    t2_compact = _compact_evidence_items(evidence.get("tier2", []), limit=2, max_snippet_chars=1000)
+
     system_instruction = (
         "You are a strict science and journalism fact-checking clerk. "
         "Extract atomic factual claims ONLY from the provided Tier 1 and Tier 2 evidence. "
@@ -530,8 +575,8 @@ def extract_claim_ledger(
     )
     prompt = (
         f"Topic: {clean_headline(candidate['topic_title'])}\n\n"
-        f"Tier 1 Primary Evidence:\n{evidence['tier1']}\n\n"
-        f"Tier 2 Independent Evidence:\n{evidence['tier2']}\n\n"
+        f"Tier 1 Primary Evidence (max 3):\n{json.dumps(t1_compact, ensure_ascii=False)}\n\n"
+        f"Tier 2 Independent Evidence (max 2):\n{json.dumps(t2_compact, ensure_ascii=False)}\n\n"
         "Return JSON with key 'claims', an array of objects with fields:\n"
         "- claim_id (string, e.g. 'c1')\n"
         "- claim (concise atomic factual statement)\n"
@@ -540,9 +585,11 @@ def extract_claim_ledger(
         "- tier (integer 1 or 2)\n"
         "- status ('VERIFIED' | 'HYPOTHESIS' | 'REJECTED')\n"
     )
-    result = call_gemini_json(prompt, system_instruction=system_instruction, temperature=0.1)
+    result = call_gemini_json(
+        prompt, system_instruction=system_instruction, thinking_level="LOW"
+    )
     claims = result.get("claims", [])
-    valid_urls = {item["url"] for item in evidence["tier1"] + evidence["tier2"]}
+    valid_urls = {item["url"] for item in t1_compact + t2_compact}
     sanitized: list[dict[str, Any]] = []
     for idx, cl in enumerate(claims, start=1):
         status = str(cl.get("status", "REJECTED")).upper()
@@ -576,6 +623,7 @@ def verify_candidates(
 
     rss_cache = load_rss_cache(sources_cfg)
     gnews_cache: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]] = {}
+    gdelt_state = {"disabled": False}
 
     for candidate in radar.get("candidates", []):
         evidence = collect_tier_evidence(
@@ -583,6 +631,7 @@ def verify_candidates(
             sources_cfg,
             rss_cache=rss_cache,
             gnews_cache=gnews_cache,
+            gdelt_state=gdelt_state,
             enable_network_lookups=True,
         )
         if not evidence["tier1"] or not evidence["tier2"]:

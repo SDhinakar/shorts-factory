@@ -59,7 +59,9 @@ def generate_script_and_storyboard(config_dir: Path, work_dir: Path) -> tuple[di
         "crop_box (for closeup_crop), diagram_spec (for animated_diagram), callout_text (for kinetic_text)}\n"
     )
 
-    output = call_gemini_json(prompt, system_instruction=system_instruction, temperature=0.35)
+    output = call_gemini_json(
+        prompt, system_instruction=system_instruction, thinking_level="MEDIUM"
+    )
     script_text = normalize_whitespace(output.get("script_text", ""))
 
     script_draft = {

@@ -24,6 +24,9 @@ permissions:
   contents: read
   actions: read
 
+env:
+  PYTHONUNBUFFERED: "1"
+
 jobs:
   news_discovery:
     name: News Discovery & 3-Tier Verification

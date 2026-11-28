@@ -359,16 +359,94 @@ class TestValidatorsAndSchemas(unittest.TestCase):
 
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": ""}, clear=False):
             with patch.object(common, "request_with_backoff", return_value=mock_resp) as req_mock:
-                out = common.call_gemini_json("hi", system_instruction="sys")
+                out = common.call_gemini_json("hi", system_instruction="sys", thinking_level="LOW")
                 self.assertTrue(out["ok"])
                 self.assertIn("/gemini-3.8-flash:generateContent", req_mock.call_args[0][1])
+                self.assertEqual(req_mock.call_args[1]["timeout_sec"], 120.0)
+                gen_cfg = req_mock.call_args[1]["json"]["generationConfig"]
+                self.assertEqual(gen_cfg["thinkingConfig"], {"thinkingLevel": "LOW"})
+                for deprecated_key in ("temperature", "topP", "top_p", "topK", "top_k"):
+                    self.assertNotIn(deprecated_key, gen_cfg)
 
         with patch.dict(
             os.environ, {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "gemini-3.9-flash"}, clear=False
         ):
             with patch.object(common, "request_with_backoff", return_value=mock_resp) as req_mock:
-                common.call_gemini_json("hi", system_instruction="sys")
+                common.call_gemini_json("hi", system_instruction="sys", thinking_level="MEDIUM")
                 self.assertIn("/gemini-3.9-flash:generateContent", req_mock.call_args[0][1])
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=False):
+            with self.assertRaises(ValueError):
+                common.call_gemini_json("hi", system_instruction="sys", thinking_level="MINIMAL")
+
+    def test_extract_claim_ledger_caps_evidence_and_snippets(self):
+        if self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+
+        long_text = "A" * 2500
+        evidence = {
+            "tier1": [
+                {"url": f"https://science.nasa.gov/{i}", "title": f"T1-{i}", "snippet": long_text}
+                for i in range(5)
+            ],
+            "tier2": [
+                {"url": f"https://www.bbc.com/{i}", "title": f"T2-{i}", "snippet": long_text}
+                for i in range(4)
+            ],
+        }
+        with patch.object(
+            self.mod_01b,
+            "call_gemini_json",
+            return_value={
+                "claims": [
+                    {
+                        "claim_id": "c1",
+                        "claim": "Test claim",
+                        "source_url": "https://science.nasa.gov/0",
+                        "published_date": "2026-11-28",
+                        "tier": 1,
+                        "status": "VERIFIED",
+                    }
+                ]
+            },
+        ) as gemini_mock:
+            claims = self.mod_01b.extract_claim_ledger({"topic_title": "Europa"}, evidence)
+
+        self.assertEqual(len(claims), 1)
+        sent_prompt = gemini_mock.call_args[0][0]
+        self.assertEqual(gemini_mock.call_args[1]["thinking_level"], "LOW")
+        self.assertIn("https://science.nasa.gov/2", sent_prompt)
+        self.assertNotIn("https://science.nasa.gov/3", sent_prompt)
+        self.assertIn("https://www.bbc.com/1", sent_prompt)
+        self.assertNotIn("https://www.bbc.com/2", sent_prompt)
+        self.assertNotIn("A" * 1001, sent_prompt)
+
+    def test_backoff_caps_delay_and_gdelt_circuit_breaker(self):
+        if self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+        import common
+
+        resp_429 = MagicMock(status_code=429, headers={"Retry-After": "120"})
+        resp_200 = MagicMock(status_code=200, headers={})
+        with patch.object(common.requests, "request", side_effect=[resp_429, resp_200]):
+            with patch.object(common.time, "sleep") as sleep_mock:
+                out = common.request_with_backoff("GET", "https://example.org", max_retries=2)
+                self.assertEqual(out.status_code, 200)
+                sleep_mock.assert_called_once()
+                self.assertLessEqual(sleep_mock.call_args[0][0], 15.0)
+
+        gdelt_state = {"disabled": False}
+        with patch.object(self.mod_01b, "request_with_backoff", return_value=resp_429) as req_mock:
+            first = self.mod_01b._query_gdelt_for_domains(
+                ["europa", "ocean"], ["nasa.gov"], gdelt_state=gdelt_state
+            )
+            second = self.mod_01b._query_gdelt_for_domains(
+                ["europa", "ocean"], ["reuters.com"], gdelt_state=gdelt_state
+            )
+        self.assertEqual(first, [])
+        self.assertEqual(second, [])
+        self.assertTrue(gdelt_state["disabled"])
+        self.assertEqual(req_mock.call_count, 1)
 
     def test_commercial_alignment_guard_and_ctc_viterbi(self):
         if self.mod_04 is None:

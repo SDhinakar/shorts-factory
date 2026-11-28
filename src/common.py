@@ -17,6 +17,7 @@ import requests
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+ALLOWED_THINKING_LEVELS = {"LOW", "MEDIUM", "HIGH"}
 
 
 def load_json(path: str | Path) -> Any:
@@ -142,13 +143,14 @@ def request_with_backoff(
     method: str,
     url: str,
     *,
-    max_retries: int = 4,
+    max_retries: int = 2,
     base_delay_sec: float = 1.5,
+    max_delay_sec: float = 15.0,
     timeout_sec: float = 30.0,
     session: requests.Session | None = None,
     **kwargs: Any,
 ) -> requests.Response:
-    """Perform an HTTP request with exponential backoff on 429 and 5xx responses."""
+    """Perform an HTTP request with capped exponential backoff on 429 and 5xx responses."""
     client = session or requests
     last_exc: Exception | None = None
 
@@ -159,7 +161,15 @@ def request_with_backoff(
             last_exc = exc
             if attempt >= max_retries:
                 raise
-            delay = base_delay_sec * (2**attempt) + random.uniform(0.0, 0.5)
+            delay = min(
+                max_delay_sec,
+                base_delay_sec * (2**attempt) + random.uniform(0.0, 0.5),
+            )
+            print(
+                f"[WARN] Request error for {url}: {exc}; retrying in {delay:.1f}s "
+                f"({attempt + 1}/{max_retries}).",
+                flush=True,
+            )
             time.sleep(delay)
             continue
 
@@ -171,9 +181,17 @@ def request_with_backoff(
 
         retry_after = response.headers.get("Retry-After")
         if retry_after and retry_after.isdigit():
-            delay = float(retry_after)
+            delay = min(max_delay_sec, float(retry_after))
         else:
-            delay = base_delay_sec * (2**attempt) + random.uniform(0.0, 0.6)
+            delay = min(
+                max_delay_sec,
+                base_delay_sec * (2**attempt) + random.uniform(0.0, 0.6),
+            )
+        print(
+            f"[WARN] HTTP {response.status_code} from {url}; retrying in {delay:.1f}s "
+            f"({attempt + 1}/{max_retries}).",
+            flush=True,
+        )
         time.sleep(delay)
 
     assert last_exc is not None
@@ -186,13 +204,19 @@ def call_gemini_json(
     system_instruction: str,
     api_key: str | None = None,
     model: str | None = None,
-    temperature: float = 0.2,
-    timeout_sec: float = 60.0,
+    thinking_level: str = "LOW",
+    timeout_sec: float = 120.0,
 ) -> dict[str, Any]:
     """Run a stateless Gemini REST call returning parsed JSON."""
     key = api_key or os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set.")
+
+    level = (thinking_level or "").strip().upper()
+    if level not in ALLOWED_THINKING_LEVELS:
+        raise ValueError(
+            f"Invalid thinking_level '{thinking_level}'; must be one of {sorted(ALLOWED_THINKING_LEVELS)} (never MINIMAL)."
+        )
 
     chosen_model = (
         model
@@ -200,21 +224,28 @@ def call_gemini_json(
         or DEFAULT_GEMINI_MODEL
     )
     url = f"{GEMINI_API_BASE}/{chosen_model}:generateContent"
+
+    generation_config: dict[str, Any] = {
+        "responseMimeType": "application/json",
+        "thinkingConfig": {"thinkingLevel": level},
+    }
+
     payload = {
         "systemInstruction": {"parts": [{"text": system_instruction}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": temperature,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": generation_config,
     }
     headers = {
         "Content-Type": "application/json",
         "x-goog-api-key": key,
     }
 
+    print(
+        f"[INFO] Calling Gemini ({chosen_model}, thinkingLevel={level}, timeout={timeout_sec:.0f}s)...",
+        flush=True,
+    )
     response = request_with_backoff(
-        "POST", url, headers=headers, json=payload, timeout_sec=timeout_sec
+        "POST", url, headers=headers, json=payload, max_retries=2, timeout_sec=timeout_sec
     )
     if response.status_code >= 400:
         raise RuntimeError(

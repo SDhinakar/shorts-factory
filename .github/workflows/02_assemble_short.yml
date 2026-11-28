@@ -20,6 +20,9 @@ permissions:
   contents: read
   actions: read
 
+env:
+  PYTHONUNBUFFERED: "1"
+
 jobs:
   assemble_short:
     name: Drive Sync & FFmpeg Assembly

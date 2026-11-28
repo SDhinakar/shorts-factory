@@ -35,7 +35,9 @@ def run_stateless_auditor(
         "- issues (array of strings; empty if approved)\n"
         "- unsupported_segments (array of integer segment_index values)\n"
     )
-    return call_gemini_json(prompt, system_instruction=system_instruction, temperature=0.0)
+    return call_gemini_json(
+        prompt, system_instruction=system_instruction, thinking_level="LOW"
+    )
 
 
 def validate_production_bundle(
