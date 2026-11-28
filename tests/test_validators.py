@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -344,6 +345,30 @@ class TestValidatorsAndSchemas(unittest.TestCase):
         self.assertEqual(t1_hits[0]["url"], "https://www.nature.com/articles/subsea-quake-test")
         self.assertEqual(len(t2_hits), 1)
         self.assertEqual(t2_hits[0]["url"], "https://www.bbc.com/news/science-environment-test")
+
+    def test_gemini_model_default_and_env_override(self):
+        if self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+        import common
+
+        self.assertEqual(common.DEFAULT_GEMINI_MODEL, "gemini-3.8-flash")
+        mock_resp = MagicMock(status_code=200)
+        mock_resp.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
+        }
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": ""}, clear=False):
+            with patch.object(common, "request_with_backoff", return_value=mock_resp) as req_mock:
+                out = common.call_gemini_json("hi", system_instruction="sys")
+                self.assertTrue(out["ok"])
+                self.assertIn("/gemini-3.8-flash:generateContent", req_mock.call_args[0][1])
+
+        with patch.dict(
+            os.environ, {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "gemini-3.9-flash"}, clear=False
+        ):
+            with patch.object(common, "request_with_backoff", return_value=mock_resp) as req_mock:
+                common.call_gemini_json("hi", system_instruction="sys")
+                self.assertIn("/gemini-3.9-flash:generateContent", req_mock.call_args[0][1])
 
     def test_commercial_alignment_guard_and_ctc_viterbi(self):
         if self.mod_04 is None:

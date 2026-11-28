@@ -74,6 +74,7 @@ jobs:
         if: ${{ steps.budget.outputs.within_budget == 'true' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: |
           if [ -n "${{ inputs.project_id }}" ]; then
             python src/01b_verify_candidates.py --config-dir config --work-dir work --project-id "${{ inputs.project_id }}"
@@ -137,11 +138,13 @@ jobs:
       - name: Run Stage 02 Script & Storyboard Writer (Gemini Call 1)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: python src/02_generate_script.py --config-dir config --work-dir work
 
       - name: Run Stage 03 Stateless Auditor & Python Validator (Gemini Call 2)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: python src/03_verify_script.py --config-dir config --work-dir work
 
       - name: Run Stage 04 EasyVoice Sync TTS & ONNX CPU Alignment

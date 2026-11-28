@@ -14,7 +14,7 @@ from typing import Any
 
 import requests
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
@@ -194,7 +194,11 @@ def call_gemini_json(
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set.")
 
-    chosen_model = model or os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    chosen_model = (
+        model
+        or (os.environ.get("GEMINI_MODEL") or "").strip()
+        or DEFAULT_GEMINI_MODEL
+    )
     url = f"{GEMINI_API_BASE}/{chosen_model}:generateContent"
     payload = {
         "systemInstruction": {"parts": [{"text": system_instruction}]},

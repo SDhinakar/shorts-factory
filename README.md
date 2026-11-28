@@ -40,7 +40,7 @@ Configure secrets in **Repository Settings -> Secrets and variables -> Actions**
 
 | Secret Name | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Gemini API Free Tier (Tier 3 claim ledger, Writer, stateless Auditor) |
+| `GEMINI_API_KEY` | Gemini API Free Tier (Tier 3 claim ledger, Writer, stateless Auditor; defaults to `gemini-3.8-flash`, optional `GEMINI_MODEL` repo variable override) |
 | `EASYVOICE_API_KEY` | EasyVoice synchronous Kokoro-82M TTS (`POST /api/v1/audio/speech`) |
 | `NEWSDATA_API_KEY` | Optional NewsData.io radar source |
 | `CURRENTS_API_KEY` | Optional Currents API radar source |
