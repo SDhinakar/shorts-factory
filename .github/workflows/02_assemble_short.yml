@@ -1,0 +1,97 @@
+name: 02 Assemble Short Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Project ID from Workflow 01 (e.g., 20261128-nasa-europa-plumes)"
+        required: true
+        type: string
+      source_run_id:
+        description: "Originating Workflow 01 run ID (manifest.json workflow_run_id)"
+        required: true
+        type: string
+
+concurrency:
+  group: shorts-factory-assemble-${{ inputs.project_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  assemble_short:
+    name: Drive Sync & FFmpeg Assembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Ensure FFmpeg and fonts are available
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          fi
+
+      - name: Install lightweight dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Check monthly GitHub Actions minutes budget
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "src")
+          from common import check_actions_minutes_budget
+          print("Budget status:", check_actions_minutes_budget())
+          PY
+
+      - name: Download Production Pack from Workflow 01
+        id: download_pack
+        uses: actions/download-artifact@v4
+        with:
+          name: project-pack-${{ inputs.project_id }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: work/pack
+
+      - name: Diagnose missing or expired production pack
+        if: failure() && steps.download_pack.outcome == 'failure'
+        run: |
+          echo "::error::Failed to download artifact 'project-pack-${{ inputs.project_id }}' from run_id '${{ inputs.source_run_id }}'. Verify both inputs match Workflow 01 and that the 90-day artifact has not expired."
+          exit 1
+
+      - name: Run Stage 05 Read-Only Drive Clip Sync & Portrait Check
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
+        run: |
+          python src/05_drive_sync.py \
+            --pack-dir work/pack \
+            --clips-dir work/clips \
+            --project-id "${{ inputs.project_id }}" \
+            --source-run-id "${{ inputs.source_run_id }}"
+
+      - name: Run Stage 06 FFmpeg Timeline Assembly & ASS Burn-in
+        run: |
+          python src/06_assemble_video.py \
+            --config-dir config \
+            --pack-dir work/pack \
+            --clips-dir work/clips \
+            --output work/final_short.mp4
+
+      - name: Upload Final Short Artifact (90-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-short-${{ inputs.project_id }}
+          path: work/final_short.mp4
+          retention-days: 90

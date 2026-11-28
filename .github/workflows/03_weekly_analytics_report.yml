@@ -1,0 +1,69 @@
+name: 03 Weekly Analytics Report & Playbook PR
+
+on:
+  schedule:
+    - cron: "0 3 * * 0" # Weekly Sunday 03:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: shorts-factory-weekly-analytics
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  weekly_analytics:
+    name: YouTube Analytics & Playbook Proposal PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lightweight dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Check monthly GitHub Actions minutes budget
+        id: budget
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "src")
+          from common import check_actions_minutes_budget
+          status = check_actions_minutes_budget()
+          print("Budget status:", status)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"within_budget={'true' if status.get('within_budget', True) else 'false'}\n")
+          PY
+
+      - name: Run Stage 07 Weekly Analytics
+        if: ${{ steps.budget.outputs.within_budget == 'true' }}
+        env:
+          YOUTUBE_OAUTH_CLIENT_ID: ${{ secrets.YOUTUBE_OAUTH_CLIENT_ID }}
+          YOUTUBE_OAUTH_CLIENT_SECRET: ${{ secrets.YOUTUBE_OAUTH_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python src/07_weekly_analytics.py --config-dir config --reports-dir reports
+
+      - name: Open Pull Request for Human Review (Never Auto-Commit to Main)
+        if: ${{ steps.budget.outputs.within_budget == 'true' }}
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore(analytics): weekly Shorts report and proposed playbook edits"
+          title: "Weekly YouTube Shorts Analytics & Playbook Proposal"
+          body: |
+            Automated weekly YouTube Analytics report (`reports/weekly_*.md`) and proposed updates to `config/playbook.json`.
+            Review metrics and retention diagnostics carefully before merging.
+          branch: analytics/weekly-playbook-proposal
+          delete-branch: true

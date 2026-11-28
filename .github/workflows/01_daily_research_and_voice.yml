@@ -1,0 +1,173 @@
+name: 01 Daily Research, Script, Voice & Alignment
+
+on:
+  # Temporarily commented out until the first manual workflow_dispatch end-to-end test passes:
+  # schedule:
+  #   - cron: "30 1 * * *" # 01:30 UTC / 07:00 IST daily
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Optional project_id override"
+        required: false
+        type: string
+      skip_budget_check:
+        description: "Bypass the 1,800-minute monthly soft guard"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: shorts-factory-daily-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  news_discovery:
+    name: News Discovery & 3-Tier Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      project_id: ${{ steps.meta.outputs.project_id }}
+      within_budget: ${{ steps.budget.outputs.within_budget }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lightweight dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Check monthly GitHub Actions minutes budget
+        id: budget
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "src")
+          from common import check_actions_minutes_budget
+          skip = "${{ inputs.skip_budget_check }}" == "true"
+          status = check_actions_minutes_budget()
+          ok = True if skip else bool(status.get("within_budget", True))
+          print("Budget status:", status)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"within_budget={'true' if ok else 'false'}\n")
+          PY
+
+      - name: Run Stage 01a Global Radar
+        if: ${{ steps.budget.outputs.within_budget == 'true' }}
+        env:
+          NEWSDATA_API_KEY: ${{ secrets.NEWSDATA_API_KEY }}
+          CURRENTS_API_KEY: ${{ secrets.CURRENTS_API_KEY }}
+          YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY }}
+        run: python src/01a_global_radar.py --config-dir config --work-dir work
+
+      - name: Run Stage 01b 3-Tier Verification
+        if: ${{ steps.budget.outputs.within_budget == 'true' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "${{ inputs.project_id }}" ]; then
+            python src/01b_verify_candidates.py --config-dir config --work-dir work --project-id "${{ inputs.project_id }}"
+          else
+            python src/01b_verify_candidates.py --config-dir config --work-dir work
+          fi
+
+      - name: Export project_id output
+        id: meta
+        if: ${{ steps.budget.outputs.within_budget == 'true' }}
+        run: |
+          python - <<'PY'
+          import json, os
+          fc = json.load(open("work/fact_check.json", encoding="utf-8"))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"project_id={fc['project_id']}\n")
+          PY
+
+      - name: Upload Stage 1 handoff
+        if: ${{ steps.budget.outputs.within_budget == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage1-${{ github.run_id }}
+          path: work/
+          retention-days: 1
+
+  script_voice_alignment:
+    name: Script, Audit, Sync TTS & ONNX Alignment
+    needs: news_discovery
+    if: ${{ needs.news_discovery.outputs.within_budget == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Ensure FFmpeg is available
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+
+      - name: Install lightweight CPU-only dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run unit tests (mocked validators)
+        run: pytest tests/test_validators.py
+
+      - name: Download Stage 1 outputs
+        uses: actions/download-artifact@v4
+        with:
+          name: stage1-${{ github.run_id }}
+          path: work/
+
+      - name: Run Stage 02 Script & Storyboard Writer (Gemini Call 1)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python src/02_generate_script.py --config-dir config --work-dir work
+
+      - name: Run Stage 03 Stateless Auditor & Python Validator (Gemini Call 2)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python src/03_verify_script.py --config-dir config --work-dir work
+
+      - name: Run Stage 04 EasyVoice Sync TTS & ONNX CPU Alignment
+        env:
+          EASYVOICE_API_KEY: ${{ secrets.EASYVOICE_API_KEY }}
+        run: python src/04_voice_and_align.py --config-dir config --work-dir work
+
+      - name: Upload Production Pack Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-pack-${{ needs.news_discovery.outputs.project_id }}
+          path: work/
+          retention-days: 90
+
+      - name: Print Workflow 02 Dispatch Parameters & Step Summary
+        run: |
+          {
+            echo "## Shorts Factory — Production Pack Ready"
+            echo ""
+            echo "- **project_id:** \`${{ needs.news_discovery.outputs.project_id }}\`"
+            echo "- **workflow_run_id:** \`${{ github.run_id }}\`"
+            echo "- **Artifact:** \`project-pack-${{ needs.news_discovery.outputs.project_id }}\`"
+            echo ""
+            echo "---"
+            echo ""
+            cat work/prompts_for_flow.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "project_id=${{ needs.news_discovery.outputs.project_id }}"
+          echo "workflow_run_id=${{ github.run_id }}"

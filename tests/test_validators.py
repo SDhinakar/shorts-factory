@@ -1,0 +1,308 @@
+"""Unit tests (mocked APIs only) covering schemas, timeline coverage, alignment, and rules."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+SRC_DIR = ROOT_DIR / "src"
+CONFIG_DIR = ROOT_DIR / "config"
+
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+
+def _load_module(filename: str, module_name: str):
+    spec = importlib.util.spec_from_file_location(module_name, SRC_DIR / filename)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _has_module(name: str) -> bool:
+    return importlib.util.find_spec(name) is not None
+
+
+class TestValidatorsAndSchemas(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod_01a = _load_module("01a_global_radar.py", "mod_01a") if _has_module("requests") else None
+        cls.mod_01b = _load_module("01b_verify_candidates.py", "mod_01b") if _has_module("requests") else None
+        cls.mod_03 = _load_module("03_verify_script.py", "mod_03") if _has_module("requests") else None
+        cls.mod_04 = (
+            _load_module("04_voice_and_align.py", "mod_04")
+            if (_has_module("numpy") and _has_module("onnxruntime") and _has_module("huggingface_hub"))
+            else None
+        )
+        cls.mod_07 = (
+            _load_module("07_weekly_analytics.py", "mod_07")
+            if _has_module("googleapiclient")
+            else None
+        )
+
+    def _sample_playbook(self) -> dict:
+        return json.loads((CONFIG_DIR / "playbook.json").read_text(encoding="utf-8"))
+
+    def _sample_fact_check(self) -> dict:
+        return {
+            "project_id": "20261128-europa-plumes",
+            "topic_title": "Water plumes erupting from Jupiter's moon Europa",
+            "claims": [
+                {
+                    "claim_id": "c1",
+                    "claim": "Europa hides a global salty ocean beneath an ice shell.",
+                    "source_url": "https://science.nasa.gov/jupiter/moons/europa/",
+                    "published_date": "2026-11-27",
+                    "tier": 1,
+                    "status": "VERIFIED",
+                },
+                {
+                    "claim_id": "c2",
+                    "claim": "Tidal flexing from Jupiter heats Europa's interior.",
+                    "source_url": "https://www.reuters.com/science/europa-ocean/",
+                    "published_date": "2026-11-27",
+                    "tier": 2,
+                    "status": "VERIFIED",
+                },
+                {
+                    "claim_id": "c3",
+                    "claim": "Hydrothermal vents might exist on Europa's seafloor.",
+                    "source_url": "https://science.nasa.gov/jupiter/moons/europa/",
+                    "published_date": "2026-11-27",
+                    "tier": 1,
+                    "status": "HYPOTHESIS",
+                },
+                {
+                    "claim_id": "c4",
+                    "claim": "Aliens were already photographed in Europa's ice.",
+                    "source_url": "https://invalid.example.com",
+                    "published_date": "2026-11-27",
+                    "tier": 2,
+                    "status": "REJECTED",
+                },
+            ],
+        }
+
+    def _valid_script_and_storyboard(self) -> tuple[dict, dict]:
+        # ~94 words (strictly within 85..115)
+        segments = [
+            {
+                "segment_index": 0,
+                "text": "This frozen moon holds twice Earth's oceans—and it shouldn't even be liquid.",
+                "claim_ids": ["c1"],
+                "contains_hypothesis": False,
+            },
+            {
+                "segment_index": 1,
+                "text": "Beneath miles of fractured surface ice sits a massive global salty ocean kept liquid in complete darkness far from the Sun.",
+                "claim_ids": ["c1"],
+                "contains_hypothesis": False,
+            },
+            {
+                "segment_index": 2,
+                "text": "Jupiter's immense gravity stretches and compresses Europa's rocky core continuously, generating powerful internal tidal friction heat deep below.",
+                "claim_ids": ["c2"],
+                "contains_hypothesis": False,
+            },
+            {
+                "segment_index": 3,
+                "text": "That trapped thermal energy rises upward, melting ice from below and cracking the brittle frozen crust wide open.",
+                "claim_ids": ["c2"],
+                "contains_hypothesis": False,
+            },
+            {
+                "segment_index": 4,
+                "text": "Researchers hypothesize hydrothermal vents could power chemical reactions on its dark seafloor, though spacecraft have not directly confirmed them yet.",
+                "claim_ids": ["c3"],
+                "contains_hypothesis": True,
+            },
+        ]
+        script_text = " ".join(s["text"] for s in segments)
+        script_draft = {
+            "project_id": "20261128-europa-plumes",
+            "script_text": script_text,
+            "narration_segments": segments,
+        }
+        storyboard = {
+            "project_id": "20261128-europa-plumes",
+            "aspect_ratio": "9:16",
+            "veo_clips": [
+                {
+                    "clip_id": f"clip_0{i}",
+                    "aspect_ratio": "9:16",
+                    "duration_sec": 8,
+                    "no_speech": True,
+                    "no_text_in_video": True,
+                    "audio_rule": "SFX and ambient sound only; zero spoken dialogue",
+                    "prompt": f"3D scientific animation shot {i}",
+                }
+                for i in range(1, 5)
+            ],
+            "visual_timeline": [
+                {"timeline_index": 0, "segment_index": 0, "visual_type": "veo_clip", "source_clip_id": "clip_01"},
+                {"timeline_index": 1, "segment_index": 1, "visual_type": "closeup_crop", "source_clip_id": "clip_01", "crop_box": [0.15, 0.2, 0.7, 0.7]},
+                {"timeline_index": 2, "segment_index": 2, "visual_type": "animated_diagram", "diagram_spec": {"title": "Tidal Flexing Core Heating", "elements": ["Gravity pull", "Core friction"]}},
+                {"timeline_index": 3, "segment_index": 3, "visual_type": "veo_clip", "source_clip_id": "clip_03"},
+                {"timeline_index": 4, "segment_index": 4, "visual_type": "kinetic_text", "callout_text": "HYPOTHESIS: SEAFLOOR VENTS"},
+            ],
+        }
+        return script_draft, storyboard
+
+    def test_config_seeds_match_specification(self):
+        sources = json.loads((CONFIG_DIR / "sources.json").read_text(encoding="utf-8"))
+        self.assertFalse(sources["radar"]["reddit"]["enabled"])
+        self.assertEqual(sources["radar"]["google_trends_rss"]["is_boost_only"], True)
+
+        pron = json.loads((CONFIG_DIR / "pronunciation_dict.json").read_text(encoding="utf-8"))
+        self.assertEqual(pron["NASA"], "Nassa")
+        self.assertEqual(pron["CERN"], "Surn")
+
+        playbook = self._sample_playbook()
+        self.assertEqual(playbook["word_count_min"], 85)
+        self.assertEqual(playbook["word_count_max"], 115)
+        self.assertEqual(playbook["veo_clip_count"], 4)
+
+    def test_validator_accepts_valid_bundle(self):
+        if self.mod_03 is None:
+            self.skipTest("requests not installed locally; skipping import-dependent validator test")
+        script_draft, storyboard = self._valid_script_and_storyboard()
+        errors = self.mod_03.validate_production_bundle(
+            self._sample_fact_check(), script_draft, storyboard, self._sample_playbook()
+        )
+        self.assertEqual(errors, [])
+
+    def test_validator_rejects_consecutive_identical_and_uncovered_timeline(self):
+        if self.mod_03 is None:
+            self.skipTest("requests not installed locally")
+        script_draft, storyboard = self._valid_script_and_storyboard()
+        storyboard["visual_timeline"] = [
+            {"timeline_index": 0, "segment_index": 0, "visual_type": "veo_clip", "source_clip_id": "clip_01"},
+            {"timeline_index": 1, "segment_index": 1, "visual_type": "veo_clip", "source_clip_id": "clip_01"},
+            # segments 2, 3, 4 intentionally omitted
+        ]
+        errors = self.mod_03.validate_production_bundle(
+            self._sample_fact_check(), script_draft, storyboard, self._sample_playbook()
+        )
+        joined = " | ".join(errors)
+        self.assertIn("Consecutive identical", joined)
+        self.assertIn("unmapped", joined)
+
+    def test_validator_rejects_banned_opener_and_rejected_claim(self):
+        if self.mod_03 is None:
+            self.skipTest("requests not installed locally")
+        script_draft, storyboard = self._valid_script_and_storyboard()
+        script_draft["script_text"] = "Did you know " + script_draft["script_text"]
+        script_draft["narration_segments"][0]["claim_ids"] = ["c4"]
+        errors = self.mod_03.validate_production_bundle(
+            self._sample_fact_check(), script_draft, storyboard, self._sample_playbook()
+        )
+        joined = " | ".join(errors)
+        self.assertIn("banned", joined.lower())
+        self.assertIn("REJECTED claim", joined)
+        self.assertIn("hook_max_words", joined)
+
+    def test_radar_blocks_boost_only_candidates(self):
+        if self.mod_01a is None:
+            self.skipTest("requests not installed locally")
+        raw = [
+            {
+                "title": "Random Celebrity Trend",
+                "url": "https://trends.google.com/1",
+                "summary": "Trending",
+                "source_platform": "google_trends_rss",
+                "is_boost_only": True,
+            },
+            {
+                "title": "NASA Detects Water Plumes on Europa",
+                "url": "https://science.nasa.gov/1",
+                "summary": "Space telescope water plume discovery",
+                "source_platform": "gdelt",
+                "is_boost_only": False,
+            },
+            {
+                "title": "Europa water plumes detected by NASA mission",
+                "url": "https://en.wikipedia.org/wiki/Europa",
+                "summary": "Europa ocean plumes",
+                "source_platform": "wikimedia",
+                "is_boost_only": False,
+            },
+        ]
+        ranked = self.mod_01a.cluster_and_rank_candidates(raw, top_n=5)
+        self.assertEqual(len(ranked), 1)
+        self.assertIn("Europa", ranked[0]["topic_title"])
+
+    def test_syndication_similarity_filter(self):
+        if self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+        press_release = (
+            "NASA scientists announced today that high-resolution spectrometer data from the orbital spacecraft "
+            "confirmed active saltwater plumes erupting along southern hemisphere fractures on Europa during periapsis."
+        )
+        sources = json.loads((CONFIG_DIR / "sources.json").read_text(encoding="utf-8"))
+        candidate = {
+            "topic_title": "NASA Europa plumes",
+            "evidence_items": [
+                {"url": "https://science.nasa.gov/europa", "title": "Europa Plumes", "summary": press_release},
+                {"url": "https://www.reuters.com/europa", "title": "Europa Plumes", "summary": press_release},
+            ],
+        }
+        ev = self.mod_01b.collect_tier_evidence(candidate, sources)
+        self.assertEqual(len(ev["tier1"]), 1)
+        self.assertEqual(len(ev["tier2"]), 0)  # verbatim syndication rejected
+
+    def test_commercial_alignment_guard_and_ctc_viterbi(self):
+        if self.mod_04 is None:
+            self.skipTest("onnxruntime/numpy/huggingface_hub not installed locally")
+        import numpy as np
+
+        with self.assertRaises(RuntimeError):
+            self.mod_04.assert_commercial_alignment_model("MMS_FA", "MahmoudAshraf/mms-300m-1130-forced-aligner")
+        self.mod_04.assert_commercial_alignment_model(
+            "WAV2VEC2_ASR_BASE_960H", "onnx-community/wav2vec2-base-960h-ONNX"
+        )
+
+        # Verify pronunciation dictionary only mutates TTS string, not display words
+        pron = json.loads((CONFIG_DIR / "pronunciation_dict.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.mod_04.apply_pronunciation_dict("NASA and CERN", pron), "Nassa and Surn")
+
+        # Verify CTC Viterbi alignment on synthetic log-probs
+        log_probs = np.full((12, 30), -10.0, dtype=np.float64)
+        tokens = [7, 8, 9]
+        log_probs[0:4, 7] = -0.1
+        log_probs[4:8, 8] = -0.1
+        log_probs[8:12, 9] = -0.1
+        segs = self.mod_04.ctc_viterbi_align(log_probs, tokens, blank_id=0)
+        self.assertEqual(len(segs), 3)
+        self.assertEqual(segs[0][0], 0)
+        self.assertEqual(segs[-1][0], 2)
+
+    def test_analytics_reports_unavailable_without_fabricating(self):
+        if self.mod_07 is None:
+            self.skipTest("google-api-python-client not installed locally")
+        mock_yt_data = MagicMock()
+        mock_yt_data.search().list().execute.return_value = {
+            "items": [{"id": {"videoId": "vid123"}, "snippet": {"title": "Europa Short", "publishedAt": "2026-11-25"}}]
+        }
+        mock_yt_analytics = MagicMock()
+        # Simulate empty/unpopulated analytics response
+        mock_yt_analytics.reports().query().execute.return_value = {"rows": []}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report_path = self.mod_07.generate_weekly_report(
+                CONFIG_DIR, Path(tmpdir), yt_data=mock_yt_data, yt_analytics=mock_yt_analytics
+            )
+            content = report_path.read_text(encoding="utf-8")
+            self.assertIn("UNAVAILABLE", content)
+            self.assertIn("vid123", content)
+
+
+if __name__ == "__main__":
+    unittest.main()

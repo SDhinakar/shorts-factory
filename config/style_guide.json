@@ -1,0 +1,48 @@
+{
+  "brand_name": "Mechanism Lab 3D",
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p",
+    "video_codec": "libx264",
+    "audio_codec": "aac",
+    "audio_bitrate": "192k"
+  },
+  "safe_zone": {
+    "top_px": 220,
+    "bottom_px": 380,
+    "left_px": 72,
+    "right_px": 150
+  },
+  "palette": {
+    "background": "#0B1020",
+    "surface": "#141C33",
+    "primary_accent": "#22D3EE",
+    "secondary_accent": "#F59E0B",
+    "text_primary": "#F8FAFC",
+    "text_muted": "#94A3B8",
+    "grid_line": "#1E293B"
+  },
+  "captions_ass": {
+    "font_name": "DejaVu Sans",
+    "font_size": 74,
+    "bold": -1,
+    "primary_colour": "&H00FFFFFF",
+    "secondary_colour": "&H0000FFFF",
+    "outline_colour": "&H00101010",
+    "back_colour": "&H80000000",
+    "outline": 6,
+    "shadow": 3,
+    "alignment": 2,
+    "margin_l": 80,
+    "margin_r": 140,
+    "margin_v": 420,
+    "words_per_chunk": 3,
+    "max_words_per_chunk": 4
+  },
+  "audio_mix": {
+    "sfx_ducking_db": -14,
+    "voice_lufs": -14
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "project_id": "sample-20261128-europa-tidal-ocean",
+  "topic_title": "How Jupiter's Gravity Keeps Europa's Hidden Ocean Liquid",
+  "script_text": "This frozen moon holds twice Earth's oceans—and it shouldn't even be liquid. Europa follows an oval orbit around Jupiter, locked in a relentless gravitational tug-of-war with neighboring moons. Every single orbit, Jupiter's massive gravity stretches and squeezes Europa's rocky core, creating intense internal friction heat. That trapped thermal energy keeps a massive global ocean liquid under total darkness. Measurements suggest an ice crust up to 29 kilometers thick above it. Could pressurized water plumes erupt through cracks straight into space? NASA's Europa Clipper will probe that hidden boundary with radar to test if this dark ocean could support life.",
+  "word_count": 100,
+  "narration_segments": [
+    {
+      "segment_index": 0,
+      "text": "This frozen moon holds twice Earth's oceans—and it shouldn't even be liquid.",
+      "claim_ids": ["c1"],
+      "contains_hypothesis": false
+    },
+    {
+      "segment_index": 1,
+      "text": "Europa follows an oval orbit around Jupiter, locked in a relentless gravitational tug-of-war with neighboring moons.",
+      "claim_ids": ["c2"],
+      "contains_hypothesis": false
+    },
+    {
+      "segment_index": 2,
+      "text": "Every single orbit, Jupiter's massive gravity stretches and squeezes Europa's rocky core, creating intense internal friction heat.",
+      "claim_ids": ["c2"],
+      "contains_hypothesis": false
+    },
+    {
+      "segment_index": 3,
+      "text": "That trapped thermal energy keeps a massive global ocean liquid under total darkness.",
+      "claim_ids": ["c1", "c2"],
+      "contains_hypothesis": false
+    },
+    {
+      "segment_index": 4,
+      "text": "Measurements suggest an ice crust up to 29 kilometers thick above it.",
+      "claim_ids": ["c3"],
+      "contains_hypothesis": false
+    },
+    {
+      "segment_index": 5,
+      "text": "Could pressurized water plumes erupt through cracks straight into space?",
+      "claim_ids": ["c4"],
+      "contains_hypothesis": true
+    },
+    {
+      "segment_index": 6,
+      "text": "NASA's Europa Clipper will probe that hidden boundary with radar to test if this dark ocean could support life.",
+      "claim_ids": ["c4"],
+      "contains_hypothesis": true
+    }
+  ]
+}

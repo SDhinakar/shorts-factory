@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "human_approval_required": true,
+  "word_count_min": 85,
+  "word_count_max": 115,
+  "target_duration_sec": {
+    "min": 35,
+    "max": 50
+  },
+  "veo_clip_count": 4,
+  "max_veo_clip_sec": 8,
+  "allowed_veo_durations_sec": [4, 6, 8],
+  "max_total_veo_footage_sec": 32,
+  "banned_openers": [
+    "Did you know",
+    "Ever wondered",
+    "Have you ever"
+  ],
+  "pacing_rules": {
+    "hook_window_sec": 2.0,
+    "hook_max_words": 14,
+    "require_immediate_visual_paradox": true,
+    "max_single_visual_hold_sec": 5.5,
+    "pattern_interrupt_interval_sec": 3.5,
+    "target_words_per_second": 2.4,
+    "require_full_timeline_coverage": true,
+    "forbid_consecutive_identical_clips": true
+  },
+  "visual_qc_rules": {
+    "required_aspect_ratio": "9:16",
+    "audio_mode": "sfx_only_zero_speech",
+    "forbid_text_in_veo_generation": true,
+    "allowed_timeline_types": [
+      "veo_clip",
+      "closeup_crop",
+      "animated_diagram",
+      "kinetic_text"
+    ]
+  },
+  "analytics_tuning": {
+    "target_hook_retention_at_3s": 0.72,
+    "target_average_view_percentage": 85.0
+  }
+}

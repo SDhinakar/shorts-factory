@@ -1,0 +1,100 @@
+{
+  "project_id": "sample-20261128-europa-tidal-ocean",
+  "topic_title": "How Jupiter's Gravity Keeps Europa's Hidden Ocean Liquid",
+  "aspect_ratio": "9:16",
+  "veo_clips": [
+    {
+      "clip_id": "clip_01",
+      "aspect_ratio": "9:16",
+      "duration_sec": 8,
+      "no_speech": true,
+      "no_text_in_video": true,
+      "audio_rule": "SFX and ambient sound only; zero spoken dialogue",
+      "prompt": "Cinematic 3D scientific animation, vertical 9:16 composition, smooth orbital push-in toward white fractured icy moon Europa with towering Jupiter glowing faintly in background, a clean wedge of the frozen crust slides open in a 3D architectural cutaway revealing a deep dark bioluminescent-blue subsurface ocean beneath thick layered ice, volumetric cold mist, crisp ice-creak and deep underwater pressure hum SFX, no text, no labels"
+    },
+    {
+      "clip_id": "clip_02",
+      "aspect_ratio": "9:16",
+      "duration_sec": 8,
+      "no_speech": true,
+      "no_text_in_video": true,
+      "audio_rule": "SFX and ambient sound only; zero spoken dialogue",
+      "prompt": "Macro 3D planetary interior cross-section animation, vertical 9:16, rocky silicate core at center visibly flexing rhythmically from tidal gravity, glowing molten amber and orange along internal fracture veins transferring heat upward into a dark ocean layer, dramatic studio scientific lighting, low resonant tectonic rumble and deep bass pulse SFX, no text, no watermarks"
+    },
+    {
+      "clip_id": "clip_03",
+      "aspect_ratio": "9:16",
+      "duration_sec": 8,
+      "no_speech": true,
+      "no_text_in_video": true,
+      "audio_rule": "SFX and ambient sound only; zero spoken dialogue",
+      "prompt": "Low-angle 3D surface shot on Europa's jagged reddish-white ice ridges under pitch-black starfield, a deep blue-lit tectonic fissure suddenly cracks open and blasts a dramatic vertical plume of frozen ice crystals and vapor skyward into vacuum, crisp fracturing ice crack and pressurized vapor hiss SFX, no text, no labels"
+    },
+    {
+      "clip_id": "clip_04",
+      "aspect_ratio": "9:16",
+      "duration_sec": 6,
+      "no_speech": true,
+      "no_text_in_video": true,
+      "audio_rule": "SFX and ambient sound only; zero spoken dialogue",
+      "prompt": "Sleek 3D metallic deep-space probe with wide solar arrays gliding smoothly low over Europa's sculpted icy terrain, emitting delicate translucent cyan radar scan waves downward that illuminate subsurface ocean depth contours beneath the ice, subtle mechanical thruster hum and soft sonar ping SFX, no text, no logos"
+    }
+  ],
+  "visual_timeline": [
+    {
+      "timeline_index": 0,
+      "segment_index": 0,
+      "visual_type": "veo_clip",
+      "source_clip_id": "clip_01",
+      "notes": "0-2s visual curiosity hook: cutaway ice crust opening into hidden ocean"
+    },
+    {
+      "timeline_index": 1,
+      "segment_index": 1,
+      "visual_type": "animated_diagram",
+      "diagram_spec": {
+        "title": "Tidal Resonance Tug-of-War",
+        "elements": [
+          "Elliptical orbit around Jupiter",
+          "Gravitational pull from Io & Ganymede",
+          "Continuous tidal stretching & flexing"
+        ]
+      }
+    },
+    {
+      "timeline_index": 2,
+      "segment_index": 2,
+      "visual_type": "veo_clip",
+      "source_clip_id": "clip_02",
+      "notes": "3D cutaway showing rocky core flexing and tidal friction heating"
+    },
+    {
+      "timeline_index": 3,
+      "segment_index": 3,
+      "visual_type": "closeup_crop",
+      "source_clip_id": "clip_01",
+      "crop_box": [0.16, 0.24, 0.68, 0.62],
+      "notes": "Zoomed macro framing of the dark subsurface ocean beneath ice"
+    },
+    {
+      "timeline_index": 4,
+      "segment_index": 4,
+      "visual_type": "kinetic_text",
+      "callout_text": "ICE CRUST: ~29 KM | OCEAN: 60–150 KM DEEP"
+    },
+    {
+      "timeline_index": 5,
+      "segment_index": 5,
+      "visual_type": "veo_clip",
+      "source_clip_id": "clip_03",
+      "notes": "Hypothesis visualization: pressurized water vapor plume venting"
+    },
+    {
+      "timeline_index": 6,
+      "segment_index": 6,
+      "visual_type": "veo_clip",
+      "source_clip_id": "clip_04",
+      "notes": "Europa Clipper spacecraft sweeping terrain with radar scan pulses"
+    }
+  ]
+}

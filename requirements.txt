@@ -1,0 +1,12 @@
+# CPU-only lightweight dependencies for GitHub Actions (ubuntu-latest)
+# Strictly NO torch, torchaudio, transformers, cuda, nvidia, whisper, or playwright.
+
+requests>=2.31.0,<3.0.0
+numpy>=1.26.0,<3.0.0
+onnxruntime>=1.18.0,<2.0.0
+huggingface-hub>=0.23.0,<1.0.0
+Pillow>=10.3.0,<12.0.0
+google-auth>=2.29.0,<3.0.0
+google-auth-oauthlib>=1.2.0,<2.0.0
+google-api-python-client>=2.125.0,<3.0.0
+pytest>=8.0.0,<9.0.0

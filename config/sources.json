@@ -1,0 +1,89 @@
+{
+  "radar": {
+    "gdelt_doc": {
+      "enabled": true,
+      "endpoint": "https://api.gdeltproject.org/api/v2/doc/doc",
+      "timespan": "24h",
+      "maxrecords": 50,
+      "queries": [
+        "(science OR space OR physics OR biology OR engineering OR volcano OR earthquake OR ocean) sourcelang:english",
+        "(discovery OR breakthrough OR nasa OR esa OR cern OR quantum OR glacier) sourcelang:english"
+      ],
+      "is_boost_only": false
+    },
+    "newsdata": {
+      "enabled": false,
+      "endpoint": "https://newsdata.io/api/1/latest",
+      "categories": ["science", "technology", "environment", "health"],
+      "language": "en",
+      "note": "[NEEDS MANUAL VERIFICATION] Disabled by default. Free tier is 200 credits/day with 12h delay and non-commercial evaluation terms; enable only with a commercial-eligible plan.",
+      "is_boost_only": false
+    },
+    "currents": {
+      "enabled": true,
+      "endpoint": "https://api.currentsapi.services/v1/latest-news",
+      "language": "en",
+      "note": "Free tier allows 250 req/day; commercial use requires attribution link.",
+      "is_boost_only": false
+    },
+    "wikimedia_pageviews": {
+      "enabled": true,
+      "endpoint_template": "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/{year}/{month}/{day}",
+      "user_agent": "ShortsFactoryRadar/1.0 (https://github.com/shorts-factory; shorts-factory-bot@example.invalid)",
+      "exclude_prefixes": ["Main_Page", "Special:", "Portal:", "Wikipedia:", "File:", "Help:"],
+      "max_items": 40,
+      "is_boost_only": false
+    },
+    "hacker_news": {
+      "enabled": true,
+      "topstories_url": "https://hacker-news.firebaseio.com/v0/topstories.json",
+      "item_url_template": "https://hacker-news.firebaseio.com/v0/item/{item_id}.json",
+      "max_items": 30,
+      "is_boost_only": false
+    },
+    "google_trends_rss": {
+      "enabled": true,
+      "endpoint": "https://trends.google.com/trending/rss?geo=US",
+      "is_boost_only": true,
+      "note": "Boost signal only; never a sole trigger or truth source."
+    },
+    "youtube_trending": {
+      "enabled": false,
+      "endpoint": "https://www.googleapis.com/youtube/v3/videos",
+      "is_boost_only": true,
+      "note": "Optional boost signal only when YOUTUBE_DATA_API_KEY is configured; never a sole trigger or truth source."
+    },
+    "reddit": {
+      "enabled": false,
+      "reason": "Disabled by default. Never use public .json endpoints or scrape Reddit; enable only with authorized Reddit Developer Platform OAuth credentials."
+    }
+  },
+  "tier1_primary": [
+    {"name": "NASA", "domains": ["nasa.gov", "science.nasa.gov", "jpl.nasa.gov"]},
+    {"name": "ESA", "domains": ["esa.int"]},
+    {"name": "USGS", "domains": ["usgs.gov"]},
+    {"name": "WHO", "domains": ["who.int"]},
+    {"name": "CERN", "domains": ["home.cern", "cern.ch"]},
+    {"name": "Nature", "domains": ["nature.com"]},
+    {"name": "Science", "domains": ["science.org"]},
+    {"name": "The Lancet", "domains": ["thelancet.com"]},
+    {"name": "NIH", "domains": ["nih.gov", "ncbi.nlm.nih.gov"]}
+  ],
+  "tier2_independent": [
+    {"name": "Reuters", "domains": ["reuters.com"]},
+    {"name": "Associated Press", "domains": ["apnews.com"]},
+    {"name": "AFP", "domains": ["afp.com"]},
+    {"name": "BBC", "domains": ["bbc.com", "bbc.co.uk"]},
+    {"name": "Al Jazeera", "domains": ["aljazeera.com"]},
+    {"name": "DW", "domains": ["dw.com"]},
+    {"name": "NHK World", "domains": ["nhk.or.jp"]},
+    {"name": "MIT Technology Review", "domains": ["technologyreview.com"]},
+    {"name": "Ars Technica", "domains": ["arstechnica.com"]},
+    {"name": "IEEE Spectrum", "domains": ["spectrum.ieee.org"]}
+  ],
+  "verification_rules": {
+    "min_verified_claims": 3,
+    "syndication_similarity_max": 0.72,
+    "require_tier1_and_tier2": true
+  }
+}
