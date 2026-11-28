@@ -8,6 +8,7 @@ import os
 import random
 import re
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,89 @@ def sha256_file(path: str | Path) -> str:
 def normalize_whitespace(text: str) -> str:
     """Collapse consecutive whitespace into single spaces and strip ends."""
     return re.sub(r"\s+", " ", text or "").strip()
+
+
+def clean_headline(title: str) -> str:
+    """Fix GDELT/tokenizer spacing artifacts around hyphens, decimals, and acronyms."""
+    s = normalize_whitespace(title)
+    if not s:
+        return ""
+    s = re.sub(r"(\d)\s+\.\s+(\d)", r"\1.\2", s)
+    s = re.sub(r"\b([A-Za-z])\s+\.\s+(?=[A-Za-z]\b)", r"\1.", s)
+    s = re.sub(r"\b([A-Za-z]\.[A-Za-z])\s+\.", r"\1.", s)
+    s = re.sub(r"(?<=\d)\s+-\s+(?=[A-Za-z])", "-", s)
+    s = re.sub(
+        r"(?<=\w)\s+-\s+(?=(?:year|years|old|month|months|day|days|week|weeks|hour|hours|"
+        r"km|mile|miles|foot|feet|inch|inches|dimensional|body|scale|time|term|deep|sea|"
+        r"wide|high|long|speed|based|driven|powered|sized)\b)",
+        "-",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\s+([,;:!?])", r"\1", s)
+    s = re.sub(r"\s+(['’]s)\b", r"\1", s)
+    return normalize_whitespace(s)
+
+
+def fetch_rss_entries(
+    feed_url: str,
+    *,
+    max_items: int = 25,
+    timeout_sec: float = 10.0,
+    max_retries: int = 2,
+    user_agent: str = "ShortsFactory/1.0 (+https://github.com/shorts-factory)",
+) -> list[dict[str, str]]:
+    """Fetch and parse RSS 2.0 or Atom entries with strict timeouts and bounded retries."""
+    resp = request_with_backoff(
+        "GET",
+        feed_url,
+        headers={"User-Agent": user_agent},
+        timeout_sec=timeout_sec,
+        max_retries=max_retries,
+    )
+    if resp.status_code >= 400:
+        raise RuntimeError(f"HTTP {resp.status_code} from {feed_url}")
+
+    root = ET.fromstring(resp.text)
+    raw_entries = root.findall(".//item") or root.findall(
+        ".//{http://www.w3.org/2005/Atom}entry"
+    )
+    entries: list[dict[str, str]] = []
+    for entry in raw_entries[:max_items]:
+        title = clean_headline(
+            entry.findtext("title")
+            or entry.findtext("{http://www.w3.org/2005/Atom}title")
+            or ""
+        )
+        link = normalize_whitespace(entry.findtext("link") or "")
+        if not link:
+            atom_link = entry.find("{http://www.w3.org/2005/Atom}link")
+            if atom_link is not None:
+                link = normalize_whitespace(atom_link.attrib.get("href", ""))
+        desc = normalize_whitespace(
+            re.sub(
+                r"<[^>]+>",
+                " ",
+                entry.findtext("description")
+                or entry.findtext("{http://www.w3.org/2005/Atom}summary")
+                or title,
+            )
+        )[:400]
+        pub = normalize_whitespace(
+            entry.findtext("pubDate")
+            or entry.findtext("{http://www.w3.org/2005/Atom}updated")
+            or ""
+        )
+        if title and link:
+            entries.append(
+                {
+                    "title": title,
+                    "url": link,
+                    "summary": desc or title,
+                    "published_date": pub,
+                }
+            )
+    return entries
 
 
 def count_words(text: str) -> int:

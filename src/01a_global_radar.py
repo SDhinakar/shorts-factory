@@ -15,7 +15,14 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from common import load_json, normalize_whitespace, request_with_backoff, save_json
+from common import (
+    clean_headline,
+    fetch_rss_entries,
+    load_json,
+    normalize_whitespace,
+    request_with_backoff,
+    save_json,
+)
 
 VISUAL_KEYWORDS: dict[str, float] = {
     "black hole": 2.5,
@@ -58,7 +65,8 @@ STOPWORDS = {
 
 
 def _tokenize_title(title: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]{3,}", (title or "").lower())
+    cleaned = clean_headline(title)
+    words = re.findall(r"[a-z0-9]{3,}", cleaned.lower())
     return {w for w in words if w not in STOPWORDS}
 
 
@@ -86,11 +94,13 @@ def fetch_gdelt(cfg: dict[str, Any]) -> list[dict[str, Any]]:
             "maxrecords": cfg.get("maxrecords", 50),
             "sort": "HybridRel",
         }
-        resp = request_with_backoff("GET", endpoint, params=params, timeout_sec=25)
+        resp = request_with_backoff(
+            "GET", endpoint, params=params, timeout_sec=10, max_retries=2
+        )
         resp.raise_for_status()
         payload = resp.json()
         for art in payload.get("articles", []):
-            title = normalize_whitespace(art.get("title", ""))
+            title = clean_headline(art.get("title", ""))
             url = art.get("url", "")
             if not title or not url:
                 continue
@@ -187,7 +197,7 @@ def fetch_wikimedia_top(cfg: dict[str, Any], target_date: dt.date | None = None)
         year=f"{day.year:04d}", month=f"{day.month:02d}", day=f"{day.day:02d}"
     )
     headers = {"User-Agent": cfg["user_agent"]}
-    resp = request_with_backoff("GET", url, headers=headers, timeout_sec=25)
+    resp = request_with_backoff("GET", url, headers=headers, timeout_sec=10, max_retries=2)
     resp.raise_for_status()
     payload = resp.json()
 
@@ -220,16 +230,21 @@ def fetch_hacker_news(cfg: dict[str, Any]) -> list[dict[str, Any]]:
     """Fetch top stories from the public Hacker News Firebase API."""
     if not cfg.get("enabled", True):
         return []
-    resp = request_with_backoff("GET", cfg["topstories_url"], timeout_sec=20)
+    resp = request_with_backoff(
+        "GET", cfg["topstories_url"], timeout_sec=10, max_retries=2
+    )
     resp.raise_for_status()
     story_ids = resp.json()[: int(cfg.get("max_items", 30))]
 
     items: list[dict[str, Any]] = []
     template = cfg["item_url_template"]
     for sid in story_ids:
-        item_resp = request_with_backoff(
-            "GET", template.format(item_id=sid), timeout_sec=15
-        )
+        try:
+            item_resp = request_with_backoff(
+                "GET", template.format(item_id=sid), timeout_sec=10, max_retries=1
+            )
+        except Exception:  # noqa: BLE001
+            continue
         if item_resp.status_code != 200:
             continue
         story = item_resp.json() or {}
@@ -252,11 +267,40 @@ def fetch_hacker_news(cfg: dict[str, Any]) -> list[dict[str, Any]]:
     return items
 
 
+def fetch_tier_rss_feeds(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Ingest Tier-1 & Tier-2 science/news RSS feeds once per run as verified seeds."""
+    if not cfg.get("enabled", True):
+        return []
+    max_per_feed = int(cfg.get("max_items_per_feed", 15))
+    items: list[dict[str, Any]] = []
+
+    for feed in cfg.get("feeds", []):
+        feed_url = feed.get("url", "")
+        feed_name = feed.get("name", feed_url)
+        if not feed_url:
+            continue
+        try:
+            for entry in fetch_rss_entries(
+                feed_url, max_items=max_per_feed, timeout_sec=10, max_retries=2
+            ):
+                items.append(
+                    {
+                        **entry,
+                        "source_platform": f"rss_tier{feed.get('tier', 2)}",
+                        "source_name": feed_name,
+                        "is_boost_only": False,
+                    }
+                )
+        except Exception as exc:  # noqa: BLE001 - non-critical feed
+            print(f"[WARN] RSS feed '{feed_name}' failed ({exc}); continuing.")
+    return items
+
+
 def fetch_google_trends_rss(cfg: dict[str, Any]) -> list[dict[str, Any]]:
     """Fetch Google Trends RSS as an optional discovery boost signal only."""
     if not cfg.get("enabled", True):
         return []
-    resp = request_with_backoff("GET", cfg["endpoint"], timeout_sec=20)
+    resp = request_with_backoff("GET", cfg["endpoint"], timeout_sec=10, max_retries=2)
     resp.raise_for_status()
     root = ET.fromstring(resp.text)
     items: list[dict[str, Any]] = []
@@ -413,6 +457,7 @@ def run_radar(config_dir: Path, work_dir: Path) -> dict[str, Any]:
 
     fetchers = [
         ("gdelt_doc", fetch_gdelt),
+        ("tier_rss_feeds", fetch_tier_rss_feeds),
         ("newsdata", fetch_newsdata),
         ("currents", fetch_currents),
         ("wikimedia_pageviews", fetch_wikimedia_top),

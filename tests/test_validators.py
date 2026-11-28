@@ -254,9 +254,53 @@ class TestValidatorsAndSchemas(unittest.TestCase):
                 {"url": "https://www.reuters.com/europa", "title": "Europa Plumes", "summary": press_release},
             ],
         }
-        ev = self.mod_01b.collect_tier_evidence(candidate, sources)
+        ev = self.mod_01b.collect_tier_evidence(
+            candidate, sources, enable_network_lookups=False
+        )
         self.assertEqual(len(ev["tier1"]), 1)
         self.assertEqual(len(ev["tier2"]), 0)  # verbatim syndication rejected
+
+    def test_headline_cleaning_keywords_and_mocked_resolvers(self):
+        if self.mod_01a is None or self.mod_01b is None:
+            self.skipTest("requests not installed locally")
+        cleaned = self.mod_01a.clean_headline(
+            "Scientists Discover a Quantum Twist on a 367 - Year - Old Physics Problem M4 . 4"
+        )
+        self.assertIn("367-Year-Old", cleaned)
+        self.assertIn("M4.4", cleaned)
+        kws = self.mod_01b.extract_core_keywords(cleaned, max_keywords=6)
+        self.assertGreaterEqual(len(kws), 4)
+        self.assertLessEqual(len(kws), 6)
+
+        sources = json.loads((CONFIG_DIR / "sources.json").read_text(encoding="utf-8"))
+        candidate = {
+            "topic_title": "Scientists turn internet cables buried under the sea into an earthquake sensing system",
+            "evidence_items": [
+                {"url": "https://example-blog.org/subsea-cables", "title": "Subsea cables", "summary": "Test"}
+            ],
+        }
+
+        html_resp = MagicMock(status_code=200, headers={"Content-Type": "text/html"})
+        html_resp.text = (
+            '<html><body><a href="https://www.science.org/doi/10.1126/science.test123">Study</a></body></html>'
+        )
+        gnews_resp = MagicMock(status_code=200)
+        gnews_resp.text = (
+            "<rss><channel><item>"
+            "<title>Subsea internet cables detect earthquakes - BBC News</title>"
+            "<link>https://news.google.com/rss/articles/CBMi123</link>"
+            '<source url="https://www.bbc.com">BBC</source>'
+            "</item></channel></rss>"
+        )
+
+        with patch.object(self.mod_01b, "request_with_backoff", side_effect=[html_resp, gnews_resp]):
+            ev = self.mod_01b.collect_tier_evidence(
+                candidate, sources, enable_network_lookups=True
+            )
+        self.assertEqual(len(ev["tier1"]), 1)
+        self.assertEqual(ev["tier1"][0]["resolver"], "html_outbound")
+        self.assertEqual(len(ev["tier2"]), 1)
+        self.assertEqual(ev["tier2"][0]["resolver"], "google_news_rss")
 
     def test_commercial_alignment_guard_and_ctc_viterbi(self):
         if self.mod_04 is None:

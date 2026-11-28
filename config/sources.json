@@ -47,6 +47,22 @@
       "is_boost_only": true,
       "note": "Boost signal only; never a sole trigger or truth source."
     },
+    "tier_rss_feeds": {
+      "enabled": true,
+      "max_items_per_feed": 15,
+      "feeds": [
+        {"name": "NASA News", "tier": 1, "url": "https://www.nasa.gov/news-release/feed/"},
+        {"name": "ESA Space News", "tier": 1, "url": "https://www.esa.int/rssfeed/Our_Activities/Space_News"},
+        {"name": "Nature", "tier": 1, "url": "https://www.nature.com/nature.rss"},
+        {"name": "NIH News", "tier": 1, "url": "https://www.nih.gov/news-events/news-releases/feed"},
+        {"name": "BBC Science", "tier": 2, "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
+        {"name": "Ars Technica Science", "tier": 2, "url": "https://feeds.arstechnica.com/arstechnica/science"},
+        {"name": "MIT Tech Review", "tier": 2, "url": "https://www.technologyreview.com/feed/"},
+        {"name": "IEEE Spectrum", "tier": 2, "url": "https://spectrum.ieee.org/feeds/feed.rss"},
+        {"name": "ScienceDaily", "tier": 2, "url": "https://www.sciencedaily.com/rss/top/science.xml"}
+      ],
+      "is_boost_only": false
+    },
     "youtube_trending": {
       "enabled": false,
       "endpoint": "https://www.googleapis.com/youtube/v3/videos",
@@ -62,13 +78,17 @@
     {"name": "NASA", "domains": ["nasa.gov", "science.nasa.gov", "jpl.nasa.gov"]},
     {"name": "ESA", "domains": ["esa.int"]},
     {"name": "USGS", "domains": ["usgs.gov"]},
+    {"name": "NOAA", "domains": ["noaa.gov"]},
     {"name": "WHO", "domains": ["who.int"]},
     {"name": "CERN", "domains": ["home.cern", "cern.ch"]},
     {"name": "Nature", "domains": ["nature.com"]},
     {"name": "Science", "domains": ["science.org"]},
     {"name": "The Lancet", "domains": ["thelancet.com"]},
-    {"name": "NIH", "domains": ["nih.gov", "ncbi.nlm.nih.gov"]}
+    {"name": "NIH", "domains": ["nih.gov", "ncbi.nlm.nih.gov"]},
+    {"name": "arXiv", "domains": ["arxiv.org"]},
+    {"name": "DOI", "domains": ["doi.org", "dx.doi.org"]}
   ],
+  "tier1_suffixes": [".edu"],
   "tier2_independent": [
     {"name": "Reuters", "domains": ["reuters.com"]},
     {"name": "Associated Press", "domains": ["apnews.com"]},
@@ -79,7 +99,8 @@
     {"name": "NHK World", "domains": ["nhk.or.jp"]},
     {"name": "MIT Technology Review", "domains": ["technologyreview.com"]},
     {"name": "Ars Technica", "domains": ["arstechnica.com"]},
-    {"name": "IEEE Spectrum", "domains": ["spectrum.ieee.org"]}
+    {"name": "IEEE Spectrum", "domains": ["spectrum.ieee.org"]},
+    {"name": "ScienceDaily", "domains": ["sciencedaily.com"]}
   ],
   "verification_rules": {
     "min_verified_claims": 3,
