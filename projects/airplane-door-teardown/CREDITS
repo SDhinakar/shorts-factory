@@ -1,9 +1,0 @@
-# Third-Party Assets, Tools & Licenses — airplane-door-teardown
-
-- **3D Rendering Engine:** Three.js (MIT License) — https://threejs.org/
-- **Headless Capture & Core Toolkit:** Lemo-Opuscar core tools (`core/lib.js`, `core/three/post.js`, `core/audio/sfx.py`, `core/render/*`) and Playwright Chromium Headless Shell (Apache 2.0)
-- **Narration Voice:** Microsoft Edge Neural TTS (`en-US-AndrewNeural`) via `edge-tts` (LGPL-3.0 client; Microsoft online speech service — verify Microsoft's service terms before commercial distribution)
-- **Speech Timing Verification:** `faster-whisper` (MIT License)
-- **Score & Foley:** 100% procedurally synthesized in `mix.py` and `core/audio/sfx.py` (original, no external sample packs)
-- **Video Encoding & Loudness Mastering:** FFmpeg 9.1 (LGPL/GPL depending on build; Gyan.FFmpeg)
-- **Engineering Facts & Sources:** FAA 14 CFR § 25.841, FAA AC 25.783-1A / § 25.783, U.S. Standard Atmosphere (1976) — documented in `FACTS.md`

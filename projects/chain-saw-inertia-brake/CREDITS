@@ -1,6 +1,0 @@
-Project: chain-saw-inertia-brake
-Style: Exploded Teardown (Parametric 3D Cutaway)
-Framework: Lemo-Opuscar (Three.js + headless Chromium + FFmpeg)
-Voice: Kokoro ONNX int8 (am_michael, speed 1.09, local offline)
-Alignment: faster-whisper base.en int8
-Audio: Procedural foley & 132 BPM pulse score mastered to -14 LUFS

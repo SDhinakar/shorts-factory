@@ -12,12 +12,16 @@ token.json
 **/temp/
 work/
 
+# Logs & scratch outputs
+logs/
+logs/live_loop.log
+
 # Python / environment caches
 .venv/
 __pycache__/
 *.pyc
 *.pyo
 
-# Keep source scripts, configs, thumbnails & tracked state vaults
-!projects/history.json
-!projects/topics_vault.json
+# Keep projects directory strictly local (no project names, titles, or history tracked)
+projects/
+projects/**
