@@ -1,0 +1,37 @@
+[
+  {
+    "id": "l1",
+    "text": "If a sneaker gets pulled into moving escalator stairs, the stairs freeze.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l2",
+    "text": "You would think the metal motor just keeps chewing everything inside.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l3",
+    "text": "Look under the floor. Those metal teeth balance on tiny hair triggers.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l4",
+    "text": "One sneaker lifts the plate just a hair and snaps a switch.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l5",
+    "text": "Power cuts out and giant clamps lock the stairs dead still.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  }
+]

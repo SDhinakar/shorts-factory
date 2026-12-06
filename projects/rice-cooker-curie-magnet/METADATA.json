@@ -1,0 +1,15 @@
+{
+  "slug": "rice-cooker-curie-magnet",
+  "title": "How a $20 Rice Cooker Knows Rice Is Done With Zero Chips! 🍚🧲",
+  "description": "Inside a classic rice cooker there is no clock or computer chip. A heat-sensitive bottom magnet holds the cook switch down until all water boils dry, then loses pull and snaps power off! #Engineering #Kitchen #Shorts",
+  "tags": ["ricecooker", "kitchen", "physics", "engineering", "magnet", "appliances", "howitworks", "3D", "shorts", "#Shorts"],
+  "category_id": "28",
+  "privacy_status": "unlisted",
+  "core_principle": "curie_point_ferrite_thermal_trip",
+  "domain": "kitchen_appliances_physics",
+  "hook_angle": "Heat-sensitive bottom magnet holds the cook switch down at boiling water temperature until the pot dries and trips it off",
+  "poster_time": 12.2,
+  "video_file": "rice-cooker-curie-magnet.mp4",
+  "poster_file": "poster.jpg",
+  "subtitles_file": "subtitles_en.srt"
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "l1",
+    "text": "No spring holds this tough padlock shut!",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l2",
+    "text": "You would think a bendy latch pushes out against the hook.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l3",
+    "text": "Look beside both notches. Two steel balls wedge into the loop.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l4",
+    "text": "A solid steel cylinder slides right down between both balls to jam.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l5",
+    "text": "Nothing gives an inch until your key turns it free.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  }
+]

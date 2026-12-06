@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "lemo-opuscar": {
+      "source": "lemomo-ai/lemo-opuscar",
+      "commit": "439b98af08b04400f8fd8a8dd19cd773c0c96532",
+      "sourceType": "github",
+      "skillPath": "plugin/skills/lemo-opuscar/SKILL.md",
+      "computedHash": "5bacd1b5b158501bae3cd00d1492a9bd9437c45096c6a5d21235f3b767520835"
+    }
+  }
+}

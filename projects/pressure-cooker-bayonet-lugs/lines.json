@@ -1,0 +1,38 @@
+[
+  {
+    "id": "l1",
+    "text": "If steam pushes like a monster truck on this lid, it still won't blow off.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l2",
+    "text": "You would think a quick twist handle would snap straight off.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l3",
+    "text": "Look inside. Twelve steel teeth slide cleanly under thick steel hooks.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us",
+    "asr": "Look inside. 12 steel teeth slide cleanly under thick steel hooks."
+  },
+  {
+    "id": "l4",
+    "text": "Upward steam slams those teeth into a rock solid steel grip.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l5",
+    "text": "More steam clamps the lid tighter, keeping it sealed shut.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  }
+]

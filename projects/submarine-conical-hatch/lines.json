@@ -1,0 +1,39 @@
+[
+  {
+    "id": "l1",
+    "text": "At thirteen hundred feet, six hundred pounds per square inch crushes this hatch.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us",
+    "asr": "At 1,300 feet, 600 pounds per square inch crushes this hatch."
+  },
+  {
+    "id": "l2",
+    "text": "You'd assume heavy bolts fight back the ocean. Under crushing depth, they carry zero load.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l3",
+    "text": "Look inside this cutaway. The hull opening forms a beveled titanium cone, wider outside than inside.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l4",
+    "text": "Sea pressure rams the tapered lid into its rubber seal. Deeper water builds a stronger lock.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l5",
+    "text": "Turning crushing force into an unbreakable seal, down at thirteen hundred feet.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us",
+    "asr": "Turning crushing force into an unbreakable seal, down at 1,300 feet."
+  }
+]

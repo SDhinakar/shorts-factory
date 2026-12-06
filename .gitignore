@@ -1,4 +1,23 @@
-﻿__pycache__/
-*.pyc
+# Secrets & OAuth tokens (NEVER commit)
 .env
+client_secrets/
+*.token
+token.json
+
+# Heavy rendered media & intermediate stems/frames/scratch
+*.mp4
+*.wav
+**/frames/
+**/stills/
+**/temp/
 work/
+
+# Python / environment caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Keep source scripts, configs, thumbnails & tracked state vaults
+!projects/history.json
+!projects/topics_vault.json

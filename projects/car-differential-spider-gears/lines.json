@@ -1,0 +1,37 @@
+[
+  {
+    "id": "l1",
+    "text": "How one shaft splits wheel speeds!",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l2",
+    "text": "You would think welded axles drag tires every turn.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l3",
+    "text": "Look inside that round casing. Four steel gears form a cross.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l4",
+    "text": "Going straight, the center cross spins locked as one stiff unit.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l5",
+    "text": "On curves, small middle gears roll so outer tires turn faster.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  }
+]

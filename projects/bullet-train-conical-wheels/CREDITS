@@ -1,0 +1,9 @@
+# Third-Party Assets, Tools & Licenses — bullet-train-conical-wheels
+
+- **3D Rendering Engine:** Three.js (MIT License) — https://threejs.org/
+- **Headless Capture & Core Toolkit:** Lemo-Opuscar core tools (`core/lib.js`, `core/three/post.js`, `core/audio/sfx.py`, `core/render/*`) and Playwright Chromium Headless Shell (Apache 2.0)
+- **Offline Narration Voice:** Kokoro ONNX (`kokoro-v1.0.int8.onnx` / `voices-v1.0.bin`, voice `am_michael`, Apache 2.0) via `kokoro-onnx` & `espeak-ng` phonemizer
+- **Speech Verification & Word Timestamps:** `faster-whisper` (`base.en` `int8`, MIT License)
+- **Score & Foley:** Procedurally synthesized in `mix.py` and `core/audio/sfx.py` (original)
+- **Video Encoding & Loudness Mastering:** FFmpeg 9.1 (Gyan.FFmpeg)
+- **Railway Engineering Basis:** Klingel conical wheelset self-steering mechanics (`1,435 mm` standard gauge, rigid axle `1:20` tread taper) — documented in `FACTS.md`

@@ -1,0 +1,15 @@
+{
+  "slug": "seatbelt-inertia-lock",
+  "title": "Why Car Seatbelts Glide Smoothly Then Lock in a Crash! 🚗🔒",
+  "description": "Pull a car seatbelt slowly and it glides right out—yank or brake hard and it locks rock solid. Inside your door pillar sits a weighted steel ball in a cup that rolls up during sudden stops to jam the spinning spool. #Engineering #Cars #Shorts",
+  "tags": ["seatbelt", "cars", "engineering", "physics", "safety", "mechanics", "howitworks", "3D", "shorts", "#Shorts"],
+  "category_id": "28",
+  "privacy_status": "unlisted",
+  "core_principle": "weighted_ball_spool_tilt_catch",
+  "domain": "consumer_automotive_safety",
+  "hook_angle": "Pulling gently glides smooth while sudden braking swings an internal steel ball to jam the seatbelt spool",
+  "poster_time": 12.2,
+  "video_file": "seatbelt-inertia-lock.mp4",
+  "poster_file": "poster.jpg",
+  "subtitles_file": "subtitles_en.srt"
+}

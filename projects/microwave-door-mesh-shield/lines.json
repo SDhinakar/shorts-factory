@@ -1,0 +1,37 @@
+[
+  {
+    "id": "l1",
+    "text": "Light gets out, heat stays trapped!",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l2",
+    "text": "You would think tiny holes let invisible cooking rays leak outside.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l3",
+    "text": "Look at the wave size. Heat waves are giant balloons.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l4",
+    "text": "Those tiny metal dots look like a solid wall to them.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  },
+  {
+    "id": "l5",
+    "text": "Tiny light beams slip straight through, while cooking waves bounce back.",
+    "voice": "am_michael",
+    "speed": 1.09,
+    "lang": "en-us"
+  }
+]
