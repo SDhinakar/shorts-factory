@@ -8,8 +8,8 @@ import re
 MAX_HOOK_WORDS = 6
 MAX_HOOK_SEC = 1.80
 MIN_TOTAL_WORDS = 48
-TARGET_MAX_WORDS = 56
-MAX_TOTAL_WORDS = 61
+TARGET_MAX_WORDS = 54
+MAX_TOTAL_WORDS = 59
 
 
 def _parse_cam_keyframes(main_js_text):
