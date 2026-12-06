@@ -130,7 +130,7 @@
       "engagement_stats": {
         "youtube_id": "V1Vg6Kmoe-g",
         "privacy_status": "public",
-        "views": 1675,
+        "views": 1680,
         "likes": 17,
         "comments": 0,
         "like_to_view_ratio": 0.0101
@@ -198,10 +198,10 @@
       "engagement_stats": {
         "youtube_id": "zwnhXME5BmU",
         "privacy_status": "public",
-        "views": 1124,
+        "views": 1151,
         "likes": 12,
         "comments": 0,
-        "like_to_view_ratio": 0.0107
+        "like_to_view_ratio": 0.0104
       }
     },
     {
@@ -249,10 +249,10 @@
       "engagement_stats": {
         "youtube_id": "fj4IiJRA9-M",
         "privacy_status": "public",
-        "views": 594,
+        "views": 606,
         "likes": 6,
         "comments": 0,
-        "like_to_view_ratio": 0.0101
+        "like_to_view_ratio": 0.0099
       }
     },
     {
@@ -266,10 +266,10 @@
       "engagement_stats": {
         "youtube_id": "np-UsKHFJ-Y",
         "privacy_status": "public",
-        "views": 978,
+        "views": 1008,
         "likes": 9,
         "comments": 0,
-        "like_to_view_ratio": 0.0092
+        "like_to_view_ratio": 0.0089
       }
     },
     {
@@ -342,12 +342,12 @@
       "like_to_view_ratio": 0.011
     },
     "consumer_automotive_drivetrain": {
-      "weight": 1.014,
+      "weight": 1.01,
       "public_videos": 1,
       "total_videos": 1,
-      "views": 594,
+      "views": 606,
       "likes": 6,
-      "like_to_view_ratio": 0.0101
+      "like_to_view_ratio": 0.0099
     },
     "consumer_automotive_safety": {
       "weight": 0.805,
@@ -382,20 +382,20 @@
       "like_to_view_ratio": 0.0133
     },
     "home_appliances_physics": {
-      "weight": 1.026,
+      "weight": 1.021,
       "public_videos": 1,
       "total_videos": 2,
-      "views": 1124,
+      "views": 1151,
       "likes": 12,
-      "like_to_view_ratio": 0.0107
+      "like_to_view_ratio": 0.0104
     },
     "kitchen_appliances_physics": {
-      "weight": 0.998,
+      "weight": 0.995,
       "public_videos": 2,
       "total_videos": 2,
-      "views": 2144,
+      "views": 2174,
       "likes": 20,
-      "like_to_view_ratio": 0.0093
+      "like_to_view_ratio": 0.0092
     },
     "kitchen_mechanics": {
       "weight": 1.044,
@@ -414,10 +414,10 @@
       "like_to_view_ratio": 0.0061
     },
     "power_tools_safety": {
-      "weight": 1.015,
+      "weight": 1.014,
       "public_videos": 1,
       "total_videos": 1,
-      "views": 1675,
+      "views": 1680,
       "likes": 17,
       "like_to_view_ratio": 0.0101
     },
@@ -463,10 +463,10 @@
     }
   },
   "analyst_summary": {
-    "updated_at": "2026-12-06T13:13:25.041032+00:00",
+    "updated_at": "2026-12-06T13:20:18.019538+00:00",
     "public_videos": 16,
     "scheduled_videos": 3,
-    "total_public_views": 18151,
+    "total_public_views": 18225,
     "total_public_likes": 155,
     "total_public_comments": 0,
     "weighted_like_to_view_ratio": 0.0085,

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_VAULT = os.path.join(WORKSPACE_ROOT, "projects", "topics_vault.json")
+DEFAULT_COMPETITOR_VAULT = os.path.join(WORKSPACE_ROOT, "projects", "competitor_vault.json")
 
 FORBIDDEN_REPEAT_KEYWORDS = {
     "ratchet",
@@ -123,6 +124,71 @@ def set_upload_status(slug, status, vault_path=DEFAULT_VAULT):
             save_vault(data, vault_path)
             return item
     raise KeyError(f"Topic '{slug}' not found in {vault_path}")
+
+
+def load_competitor_vault(competitor_path=DEFAULT_COMPETITOR_VAULT):
+    if not os.path.exists(competitor_path):
+        return {"benchmarks": {}, "videos": []}
+    with open(competitor_path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def score_topic_demand(text, tags=None, domain="", competitor_path=DEFAULT_COMPETITOR_VAULT, vault_path=DEFAULT_VAULT):
+    """Cross-reference candidate topic against competitor_vault.json & domain_weights to rank viral demand."""
+    comp = load_competitor_vault(competitor_path)
+    vault = load_vault(vault_path)
+
+    cand_tokens = _tokens(" ".join([text or "", domain or ""] + list(tags or [])))
+    matched_videos = []
+    kw_demand = comp.get("benchmarks", {}).get("keyword_demand", {})
+    keyword_score = sum(kw_demand.get(tok, 0) for tok in cand_tokens)
+
+    for v in comp.get("videos", []):
+        vtoks = _tokens(v.get("title", "")) | set(v.get("keywords", []))
+        overlap = cand_tokens & vtoks
+        if overlap:
+            matched_videos.append({
+                "video_id": v.get("video_id"),
+                "view_count": int(v.get("view_count", 0)),
+                "overlap": sorted(overlap),
+            })
+
+    matched_videos.sort(key=lambda m: m["view_count"], reverse=True)
+    top_views = matched_videos[0]["view_count"] if matched_videos else 0
+    domain_weight = float(vault.get("domain_weights", {}).get(domain, {}).get("weight", 1.0))
+    # Composite normalized score balancing competitor viral proof and own domain performance
+    demand_score = round((keyword_score / 1_000_000.0 + top_views / 2_000_000.0) * domain_weight, 4)
+
+    return {
+        "demand_score": demand_score,
+        "domain_weight": domain_weight,
+        "top_benchmark_views": top_views,
+        "matched_keywords": sorted({kw for m in matched_videos for kw in m["overlap"]}),
+        "matched_count": len(matched_videos),
+    }
+
+
+def prioritize_topic_candidates(candidates, vault_path=DEFAULT_VAULT, competitor_path=DEFAULT_COMPETITOR_VAULT):
+    """Filter out repeats via check_unique_topic and sort remaining candidates by competitor demand score."""
+    ranked = []
+    for cand in candidates:
+        slug = cand["slug"]
+        cp = cand["core_principle"]
+        try:
+            check_unique_topic(slug, cp, vault_path=vault_path)
+        except ValueError:
+            continue
+        score = score_topic_demand(
+            " ".join([cand.get("title", ""), cand.get("hook_angle", ""), slug.replace("-", " ")]),
+            tags=cand.get("tags", []),
+            domain=cand.get("domain", ""),
+            competitor_path=competitor_path,
+            vault_path=vault_path,
+        )
+        ranked.append({**cand, **score})
+
+    ranked.sort(key=lambda x: (x["demand_score"], x["domain_weight"]), reverse=True)
+    return ranked
 
 
 def main():
