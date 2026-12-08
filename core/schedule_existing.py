@@ -15,6 +15,7 @@ DEFAULT_TOKEN = os.path.join(WORKSPACE_ROOT, "client_secrets", "token.json")
 DEFAULT_SLOTS_IST = [(9, 0), (13, 30), (19, 0)]
 
 sys.path.insert(0, CORE_DIR)
+from vault import atomic_write_json  # noqa: E402
 from youtube_uploader import (  # noqa: E402
     HeadlessAuthError,
     get_credentials,
@@ -45,9 +46,7 @@ def load_json(path, default):
 
 
 def save_json(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+    atomic_write_json(path, data)
 
 
 def cross_check_vault(history_items, vault_items):

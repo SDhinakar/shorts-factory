@@ -14,7 +14,19 @@ DEFAULT_QUALITY_GATE = os.path.join(CORE_DIR, "quality_gate.py")
 DEFAULT_TOKEN = os.path.join(WORKSPACE_ROOT, "client_secrets", "token.json")
 
 sys.path.insert(0, CORE_DIR)
+from vault import atomic_write_json, atomic_write_text  # noqa: E402
 from youtube_uploader import HeadlessAuthError, get_credentials  # noqa: E402
+
+# Hard analyst safety floors & bi-directional ceilings
+SAFETY_MIN_TOTAL_WORDS = 46
+SAFETY_MIN_HOOK_WORDS = 4
+SAFETY_MIN_HOOK_SEC = 1.40
+
+CEIL_MAX_TOTAL_WORDS = 58
+CEIL_TARGET_MAX_WORDS = 56
+CEIL_MAX_HOOK_WORDS = 6
+CEIL_MAX_HOOK_SEC = 1.85
+ROLLING_WINDOW_SIZE = 5
 
 
 def fetch_channel_and_videos(video_ids, token_path=DEFAULT_TOKEN, client_secret=None):
@@ -82,12 +94,23 @@ def compute_domain_weights(topics, video_metrics_by_slug):
     return weights
 
 
-def tighten_quality_gate_if_needed(quality_gate_path, weighted_like_ratio, total_public_views, target_like_ratio=0.025, dry_run=False):
-    """Tighten hook word/duration & script word ceilings in quality_gate.py if live engagement lags target."""
-    if total_public_views < 20:
-        return {"tightened": False, "reason": f"insufficient public view sample ({total_public_views} < 20)", "changes": []}
-    if weighted_like_ratio >= target_like_ratio:
-        return {"tightened": False, "reason": f"like/view ratio {weighted_like_ratio:.2%} >= target {target_like_ratio:.2%}", "changes": []}
+def tune_quality_gate(
+    quality_gate_path,
+    rolling_like_ratio,
+    rolling_public_views,
+    target_like_ratio=0.025,
+    prev_rolling_ratio=None,
+    dry_run=False,
+):
+    """Bi-directionally tune hook & word gates using rolling 5-upload performance while respecting safety floors & ceilings."""
+    if rolling_public_views < 20:
+        return {
+            "tightened": False,
+            "loosened": False,
+            "direction": "unchanged",
+            "reason": f"insufficient rolling public view sample ({rolling_public_views} < 20)",
+            "changes": [],
+        }
 
     with open(quality_gate_path, encoding="utf-8") as f:
         src = f.read()
@@ -95,39 +118,106 @@ def tighten_quality_gate_if_needed(quality_gate_path, weighted_like_ratio, total
     updated = src
     changes = []
 
-    def _adjust_int(name, step, floor_val):
-        nonlocal updated
-        m = re.search(rf"^({name}\s*=\s*)(\d+)", updated, flags=re.M)
-        if m:
-            cur = int(m.group(2))
-            nxt = max(floor_val, cur - step)
-            if nxt < cur:
-                updated = re.sub(rf"^({name}\s*=\s*)\d+", rf"\g<1>{nxt}", updated, count=1, flags=re.M)
-                changes.append(f"{name}: {cur} -> {nxt}")
+    def _get_int(name, default):
+        m = re.search(rf"^{name}\s*=\s*(\d+)", updated, flags=re.M)
+        return int(m.group(1)) if m else default
 
-    def _adjust_float(name, step, floor_val):
-        nonlocal updated
-        m = re.search(rf"^({name}\s*=\s*)([0-9.]+)", updated, flags=re.M)
-        if m:
-            cur = float(m.group(2))
-            nxt = round(max(floor_val, cur - step), 2)
-            if nxt < cur:
-                updated = re.sub(rf"^({name}\s*=\s*)[0-9.]+", rf"\g<1>{nxt:.2f}", updated, count=1, flags=re.M)
-                changes.append(f"{name}: {cur:.2f} -> {nxt:.2f}")
+    def _get_float(name, default):
+        m = re.search(rf"^{name}\s*=\s*([0-9.]+)", updated, flags=re.M)
+        return float(m.group(1)) if m else default
 
-    _adjust_int("MAX_HOOK_WORDS", 1, 6)
-    _adjust_float("MAX_HOOK_SEC", 0.10, 1.80)
-    _adjust_int("TARGET_MAX_WORDS", 2, 52)
-    _adjust_int("MAX_TOTAL_WORDS", 2, 56)
+    def _set_int(name, nxt, cur):
+        nonlocal updated
+        if nxt != cur:
+            updated = re.sub(rf"^({name}\s*=\s*)\d+", rf"\g<1>{nxt}", updated, count=1, flags=re.M)
+            changes.append(f"{name}: {cur} -> {nxt}")
+
+    def _set_float(name, nxt, cur):
+        nonlocal updated
+        if round(nxt, 2) != round(cur, 2):
+            updated = re.sub(rf"^({name}\s*=\s*)[0-9.]+", rf"\g<1>{nxt:.2f}", updated, count=1, flags=re.M)
+            changes.append(f"{name}: {cur:.2f} -> {nxt:.2f}")
+
+    # Enforce hard safety floors first in case thresholds were ever pushed below minimums
+    _set_int("MIN_TOTAL_WORDS", max(SAFETY_MIN_TOTAL_WORDS, _get_int("MIN_TOTAL_WORDS", SAFETY_MIN_TOTAL_WORDS)), _get_int("MIN_TOTAL_WORDS", SAFETY_MIN_TOTAL_WORDS))
+    _set_int("MIN_HOOK_WORDS", max(SAFETY_MIN_HOOK_WORDS, _get_int("MIN_HOOK_WORDS", SAFETY_MIN_HOOK_WORDS)), _get_int("MIN_HOOK_WORDS", SAFETY_MIN_HOOK_WORDS))
+    _set_float("MIN_HOOK_SEC", max(SAFETY_MIN_HOOK_SEC, _get_float("MIN_HOOK_SEC", SAFETY_MIN_HOOK_SEC)), _get_float("MIN_HOOK_SEC", SAFETY_MIN_HOOK_SEC))
+
+    meets_target = rolling_like_ratio >= target_like_ratio
+    stabilized = (
+        prev_rolling_ratio is not None
+        and rolling_like_ratio >= prev_rolling_ratio
+        and abs(rolling_like_ratio - prev_rolling_ratio) <= 0.002
+    )
+
+    direction = "unchanged"
+    if meets_target or stabilized:
+        # Loosen gently (+1 word / +0.05s) up to ceilings
+        cur_tw = _get_int("TARGET_MAX_WORDS", 52)
+        cur_mw = _get_int("MAX_TOTAL_WORDS", 56)
+        cur_hw = _get_int("MAX_HOOK_WORDS", 6)
+        cur_hs = _get_float("MAX_HOOK_SEC", 1.80)
+
+        nxt_tw = min(CEIL_TARGET_MAX_WORDS, cur_tw + 1)
+        nxt_mw = min(CEIL_MAX_TOTAL_WORDS, max(nxt_tw + 2, cur_mw + 1))
+        nxt_hw = min(CEIL_MAX_HOOK_WORDS, cur_hw + 1)
+        nxt_hs = round(min(CEIL_MAX_HOOK_SEC, cur_hs + 0.05), 2)
+
+        _set_int("TARGET_MAX_WORDS", nxt_tw, cur_tw)
+        _set_int("MAX_TOTAL_WORDS", nxt_mw, cur_mw)
+        _set_int("MAX_HOOK_WORDS", nxt_hw, cur_hw)
+        _set_float("MAX_HOOK_SEC", nxt_hs, cur_hs)
+        direction = "loosened" if changes else "unchanged"
+        why = (
+            f"rolling 5-upload like/view {rolling_like_ratio:.2%} >= target {target_like_ratio:.2%}"
+            if meets_target
+            else f"rolling 5-upload like/view stabilized ({rolling_like_ratio:.2%} vs prior {prev_rolling_ratio:.2%})"
+        )
+        if not changes:
+            why += " (thresholds already at ceilings)"
+    else:
+        # Tighten gently (-1 word / -0.05s) down to hard safety floors
+        cur_hw = _get_int("MAX_HOOK_WORDS", 6)
+        cur_hs = _get_float("MAX_HOOK_SEC", 1.80)
+        cur_tw = _get_int("TARGET_MAX_WORDS", 52)
+        cur_mw = _get_int("MAX_TOTAL_WORDS", 56)
+
+        nxt_hw = max(SAFETY_MIN_HOOK_WORDS, cur_hw - 1)
+        nxt_hs = round(max(SAFETY_MIN_HOOK_SEC, cur_hs - 0.05), 2)
+        nxt_tw = max(SAFETY_MIN_TOTAL_WORDS, cur_tw - 1)
+        nxt_mw = max(SAFETY_MIN_TOTAL_WORDS, max(nxt_tw, cur_mw - 1))
+
+        _set_int("MAX_HOOK_WORDS", nxt_hw, cur_hw)
+        _set_float("MAX_HOOK_SEC", nxt_hs, cur_hs)
+        _set_int("TARGET_MAX_WORDS", nxt_tw, cur_tw)
+        _set_int("MAX_TOTAL_WORDS", nxt_mw, cur_mw)
+        direction = "tightened" if changes else "unchanged"
+        why = f"rolling 5-upload like/view {rolling_like_ratio:.2%} < target {target_like_ratio:.2%}"
+        if not changes:
+            why += " (thresholds already at safety floors)"
 
     if changes and not dry_run:
-        with open(quality_gate_path, "w", encoding="utf-8") as f:
-            f.write(updated)
+        atomic_write_text(quality_gate_path, updated)
 
-    reason = f"like/view ratio {weighted_like_ratio:.2%} < target {target_like_ratio:.2%}"
-    if not changes:
-        reason += " (thresholds already at minimum safe floors)"
-    return {"tightened": bool(changes), "reason": reason, "changes": changes}
+    return {
+        "tightened": direction == "tightened",
+        "loosened": direction == "loosened",
+        "direction": direction,
+        "reason": why,
+        "changes": changes,
+    }
+
+
+def tighten_quality_gate_if_needed(quality_gate_path, weighted_like_ratio, total_public_views, target_like_ratio=0.025, dry_run=False):
+    """Backward-compatible wrapper delegating to bi-directional tune_quality_gate."""
+    return tune_quality_gate(
+        quality_gate_path,
+        weighted_like_ratio,
+        total_public_views,
+        target_like_ratio=target_like_ratio,
+        prev_rolling_ratio=None,
+        dry_run=dry_run,
+    )
 
 
 def run_analyst(history_path=DEFAULT_HISTORY, vault_path=DEFAULT_VAULT, quality_gate_path=DEFAULT_QUALITY_GATE, token_path=DEFAULT_TOKEN, target_like_ratio=0.025, dry_run=False):
@@ -164,6 +254,7 @@ def run_analyst(history_path=DEFAULT_HISTORY, vault_path=DEFAULT_VAULT, quality_
     print("-" * 102)
 
     seen_ids = set()
+    ordered_public = []
     for e in entries:
         slug = e.get("slug", "")
         vid = e.get("youtube_id")
@@ -179,15 +270,7 @@ def run_analyst(history_path=DEFAULT_HISTORY, vault_path=DEFAULT_VAULT, quality_
         comments = int(st.get("commentCount", 0))
         ratio = (likes / views) if views > 0 else 0.0
 
-        if privacy == "public":
-            public_videos += 1
-            total_public_views += views
-            total_public_likes += likes
-            total_public_comments += comments
-        else:
-            scheduled_videos += 1
-
-        slug_metrics[slug] = {
+        rec = {
             "youtube_id": vid,
             "privacy_status": privacy,
             "views": views,
@@ -195,12 +278,33 @@ def run_analyst(history_path=DEFAULT_HISTORY, vault_path=DEFAULT_VAULT, quality_
             "comments": comments,
             "like_to_view_ratio": round(ratio, 4),
         }
+        if privacy == "public":
+            public_videos += 1
+            total_public_views += views
+            total_public_likes += likes
+            total_public_comments += comments
+            ordered_public.append(rec)
+        else:
+            scheduled_videos += 1
+
+        slug_metrics[slug] = rec
         ratio_str = f"{ratio * 100:.2f}%" if views > 0 else "—"
         print(f"{slug:<34} {vid:<13} {privacy:<10} {views:>7} {likes:>6} {ratio_str:>10}")
 
     print("-" * 102)
     weighted_ratio = (total_public_likes / total_public_views) if total_public_views > 0 else 0.0
-    print(f"Public videos: {public_videos} | Scheduled/private: {scheduled_videos} | Public views: {total_public_views} | Public likes: {total_public_likes} | Weighted like/view: {weighted_ratio:.2%}")
+    rolling_sample = ordered_public[-ROLLING_WINDOW_SIZE:]
+    rolling_views = sum(r["views"] for r in rolling_sample)
+    rolling_likes = sum(r["likes"] for r in rolling_sample)
+    rolling_ratio = (rolling_likes / rolling_views) if rolling_views > 0 else weighted_ratio
+    prev_rolling_ratio = vault.get("analyst_summary", {}).get("rolling_like_to_view_ratio")
+
+    print(
+        f"Public videos: {public_videos} | Scheduled/private: {scheduled_videos} | Public views: {total_public_views} | Public likes: {total_public_likes} | Weighted like/view: {weighted_ratio:.2%}"
+    )
+    print(
+        f"Rolling last {len(rolling_sample)} public upload(s): views={rolling_views} | likes={rolling_likes} | Rolling like/view: {rolling_ratio:.2%}"
+    )
 
     domain_weights = compute_domain_weights(vault.get("topics", []), slug_metrics)
     for topic in vault.get("topics", []):
@@ -217,24 +321,28 @@ def run_analyst(history_path=DEFAULT_HISTORY, vault_path=DEFAULT_VAULT, quality_
         "total_public_likes": total_public_likes,
         "total_public_comments": total_public_comments,
         "weighted_like_to_view_ratio": round(weighted_ratio, 4),
+        "rolling_window_count": len(rolling_sample),
+        "rolling_public_views": rolling_views,
+        "rolling_public_likes": rolling_likes,
+        "rolling_like_to_view_ratio": round(rolling_ratio, 4),
         "target_like_to_view_ratio": target_like_ratio,
     }
 
     if not dry_run:
-        with open(vault_path, "w", encoding="utf-8") as f:
-            json.dump(vault, f, indent=2)
+        atomic_write_json(vault_path, vault)
         print(f"Updated domain_weights and per-topic engagement_stats in {vault_path}")
     else:
         print(f"[DRY-RUN] Would update domain_weights in {vault_path}")
 
-    gate_res = tighten_quality_gate_if_needed(
+    gate_res = tune_quality_gate(
         quality_gate_path,
-        weighted_ratio,
-        total_public_views,
+        rolling_ratio,
+        rolling_views,
         target_like_ratio=target_like_ratio,
+        prev_rolling_ratio=prev_rolling_ratio,
         dry_run=dry_run,
     )
-    print(f"Quality gate check: tightened={gate_res['tightened']} ({gate_res['reason']})")
+    print(f"Quality gate check: direction={gate_res['direction']} ({gate_res['reason']})")
     if gate_res["changes"]:
         print("  Changes:", ", ".join(gate_res["changes"]))
 

@@ -13,7 +13,7 @@ sys.path.insert(0, CORE_DIR)
 from auto_produce import run_pipeline, validate_metadata  # noqa: E402
 from cleanup import cleanup_project  # noqa: E402
 from quality_gate import audit_script_and_scene, enforce_quality  # noqa: E402
-from vault import check_unique_topic, load_vault, upsert_topic  # noqa: E402
+from vault import atomic_write_json, check_unique_topic, load_vault, upsert_topic  # noqa: E402
 from youtube_uploader import load_metadata, upload_project  # noqa: E402
 
 
@@ -84,6 +84,9 @@ def stage_project(proj_dir):
             "core_principle": core_principle,
             "domain": domain,
             "hook_angle": hook_angle,
+            "tts_voice": meta.get("tts_voice"),
+            "visual_aesthetic": meta.get("visual_aesthetic"),
+            "narrative_archetype": meta.get("narrative_archetype"),
             "upload_status": "awaiting_approval",
         }
     )
@@ -160,8 +163,7 @@ def approve_upload(privacy="unlisted"):
                 if not entry.get("youtube_id"):
                     entry["status"] = "upload_limit_exceeded" if is_limit else "retry_needed"
                 entry["last_error"] = "uploadLimitExceeded" if is_limit else err_msg[:240]
-                with open(hist_path, "w", encoding="utf-8") as f:
-                    json.dump(hist, f, indent=2)
+                atomic_write_json(hist_path, hist)
             except Exception as hist_exc:
                 print(f"[WARN] Could not record error to history.json: {hist_exc}", file=sys.stderr)
 

@@ -8,7 +8,90 @@ WORKSPACE = os.path.dirname(CORE_DIR)
 PROJECTS_DIR = os.path.join(WORKSPACE, "projects")
 
 sys.path.insert(0, CORE_DIR)
-from vault import prioritize_topic_candidates  # noqa: E402
+from hdr_presets import write_studio_hdr  # noqa: E402
+from vault import load_vault, prioritize_topic_candidates  # noqa: E402
+
+VOICE_POOL = ["am_adam", "am_echo", "af_bella", "af_nicole", "bf_emma"]
+
+AESTHETIC_PALETTES = [
+    {
+        "name": "Dark Slate Industrial",
+        "bg": ("#242e3b", "#131922", "#090d12"),
+        "acc1": "#38bdf8",
+        "acc2": "#ff6b3d",
+        "hud": "#ff6b3d",
+        "badge": "#6ee7b7",
+        "frame": "#cbd5e1",
+        "glass": "#aab8cc",
+        "key_color": "0xfff4e2",
+        "rim_color": "0x7dd3fc",
+        "tag": "SLATE INDUSTRIAL",
+    },
+    {
+        "name": "Cybernetic Cleanroom",
+        "bg": ("#163340", "#0c1e27", "#050d12"),
+        "acc1": "#22d3ee",
+        "acc2": "#34d399",
+        "hud": "#22d3ee",
+        "badge": "#a7f3d0",
+        "frame": "#e2f1f8",
+        "glass": "#93c5fd",
+        "key_color": "0xf4fcff",
+        "rim_color": "0x34d399",
+        "tag": "CYBER CLEANROOM",
+    },
+    {
+        "name": "Monochrome Blueprint",
+        "bg": ("#0f2744", "#08172b", "#030a14"),
+        "acc1": "#e0f2fe",
+        "acc2": "#38bdf8",
+        "hud": "#38bdf8",
+        "badge": "#bae6fd",
+        "frame": "#f1f5f9",
+        "glass": "#7dd3fc",
+        "key_color": "0xf8fbff",
+        "rim_color": "0x60a5fa",
+        "tag": "MONO BLUEPRINT",
+    },
+    {
+        "name": "Macro Obsidian Studio",
+        "bg": ("#241f1c", "#14110f", "#070605"),
+        "acc1": "#f6be45",
+        "acc2": "#fb923c",
+        "hud": "#f6be45",
+        "badge": "#fde68a",
+        "frame": "#d6c5b3",
+        "glass": "#e7d3b8",
+        "key_color": "0xffe7c4",
+        "rim_color": "0x93c5fd",
+        "tag": "OBSIDIAN MACRO",
+    },
+]
+
+SCRIPT_ARCHETYPES = {
+    "failure_stress_test": {
+        "label": "Failure/Stress-Test",
+        "hook_pattern": "Why this snaps under pressure...",
+    },
+    "impossible_mechanism": {
+        "label": "Impossible Mechanism",
+        "hook_pattern": "How this turns rotation into a straight line...",
+    },
+    "historical_micro_teardown": {
+        "label": "Historical Micro-Teardown",
+        "hook_pattern": "The 19th-century latch that changed...",
+    },
+    "everyday_engineering": {
+        "label": "Everyday Engineering",
+        "hook_pattern": "What actually happens inside your lock...",
+    },
+}
+
+PACING_PROFILES = {
+    "low": {"name": "crisp_fast", "speed": 1.12, "gap_hook": 0.48, "gap": 0.18, "tail": 0.12, "bpm": 132},
+    "medium": {"name": "balanced_mid", "speed": 1.07, "gap_hook": 0.52, "gap": 0.24, "tail": 0.14, "bpm": 126},
+    "high": {"name": "deep_breakdown", "speed": 1.00, "gap_hook": 0.56, "gap": 0.34, "tail": 0.18, "bpm": 120},
+}
 
 # 12 distinct everyday consumer paradox blueprints (all non-overlapping vs existing vault principles)
 TOPIC_BLUEPRINTS = [
@@ -17,6 +100,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How Camera Rings Shrink Light Holes Smoothly Without Gaps! 📷⚙️",
         "core_principle": "slotted_pin_ring_iris_blade_pivots",
         "domain": "consumer_optics_mechanics",
+        "narrative_archetype": "impossible_mechanism",
+        "complexity": "medium",
         "hook_angle": "Twisting one outer ring slides curved blades smoothly around pins to form a shrinking circular hole",
         "description": "Inside any camera lens sits a circle of thin curved blades riding in spiral slots. Twist the ring once and every blade pivots together to resize the light hole cleanly! #Engineering #Photography #Shorts",
         "tags": ["camera", "lens", "optics", "engineering", "physics", "mechanics", "howitworks", "3D", "shorts", "#Shorts"],
@@ -27,7 +112,7 @@ TOPIC_BLUEPRINTS = [
             {"id": "l2", "text": "You would think one thick rubber band squeezes glass inside lenses."},
             {"id": "l3", "text": "Look behind that lens cap. Eight thin blades overlap in rings."},
             {"id": "l4", "text": "Every blade pins into a spiral groove on one brass collar."},
-            {"id": "l5", "text": "Turn that collar slightly and all blades pivot inward together."},
+            {"id": "l5", "text": "Turn that collar slightly and all blades pinch together showing how"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "SPIRAL RING · SMOOTH HOLE"),
@@ -45,17 +130,19 @@ TOPIC_BLUEPRINTS = [
         "title": "How Tiny Brass Pins Keep Every Wrong Key Frozen Solid! 🔑⚙️",
         "core_principle": "split_pin_stack_brass_shear_line_alignment",
         "domain": "everyday_lock_mechanics",
+        "narrative_archetype": "failure_stress_test",
+        "complexity": "high",
         "hook_angle": "Split two-piece brass pins pushed by tiny springs block the cylinder unless every notch lines up along one shear crack",
         "description": "Why won't a wrong key turn an inch inside your front door? Each slot holds two stacked brass pins pushed down by coil springs until the exact cuts match the shear line! #Engineering #Locks #Shorts",
         "tags": ["lock", "keys", "engineering", "physics", "security", "mechanics", "howitworks", "3D", "shorts", "#Shorts"],
         "archetype": "pin_tumbler",
         "palette": ("#3a342c", "#201c18", "#100e0c", "#f6be45", "#ff6b3d"),
         "lines": [
-            {"id": "l1", "text": "Brass pins jam wrong keys!"},
+            {"id": "l1", "text": "Why wrong keys jam tight!"},
             {"id": "l2", "text": "You would think one lever reads the whole metal blade shape."},
             {"id": "l3", "text": "Look inside the brass core. Five stacked pins cross the seam."},
             {"id": "l4", "text": "Top springs shove every pin stack across that spinning crack."},
-            {"id": "l5", "text": "Only matching teeth level all five gaps so cores turn free."},
+            {"id": "l5", "text": "Every missing groove leaves upper pins locked across seams proving"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "5 SPLIT PINS · 1 SEAM"),
@@ -73,17 +160,19 @@ TOPIC_BLUEPRINTS = [
         "title": "How Toasters Know When to Pop Toast Up With Electromagnets! 🍞⚡",
         "core_principle": "tray_solenoid_coil_spring_latch_release",
         "domain": "kitchen_appliances_physics",
+        "narrative_archetype": "historical_micro_teardown",
+        "complexity": "low",
         "hook_angle": "Pushing toast down closes a heater circuit that energizes a bottom electromagnet coil holding the tray until power cuts",
         "description": "Old pop-up toasters don't hold your bread down with hooks—pressing the handle powers a copper electromagnet coil that grabs a steel plate until time runs out! #Engineering #Kitchen #Shorts",
         "tags": ["toaster", "kitchen", "engineering", "physics", "magnet", "appliances", "howitworks", "3D", "shorts", "#Shorts"],
         "archetype": "toaster_carriage",
         "palette": ("#422f2a", "#241917", "#120c0b", "#ff6b3d", "#f6be45"),
         "lines": [
-            {"id": "l1", "text": "Hot toast jumps right up!"},
+            {"id": "l1", "text": "That vintage coil holds your toast!"},
             {"id": "l2", "text": "You would think plastic hooks hold your metal toast lever down."},
             {"id": "l3", "text": "Look under the metal tray. One copper coil sits beneath steel."},
             {"id": "l4", "text": "Heater power turns that wire coil into one strong magnet."},
-            {"id": "l5", "text": "When current shuts off, strong coiled springs kick your toast up."},
+            {"id": "l5", "text": "When timers stop power, coiled springs snap bread straight up proving how"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "NO HOOKS · MAGNET HOLD"),
@@ -101,6 +190,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How Car Needles Measure Wheel Speed Without Touching! 🚗🧲",
         "core_principle": "spinning_magnet_eddy_current_aluminum_cup_drag",
         "domain": "consumer_automotive_instruments",
+        "narrative_archetype": "everyday_engineering",
+        "complexity": "medium",
         "hook_angle": "A spinning cable magnet drags an aluminum speed cup smoothly via eddy currents without any physical contact",
         "description": "Inside classic speedometers, the spinning wheel cable never touches the needle! A spinning magnet creates swirling eddy currents in an aluminum cup that twist the needle gently against a hairspring! #Engineering #Cars #Shorts",
         "tags": ["cars", "speedometer", "engineering", "physics", "magnet", "automotive", "howitworks", "3D", "shorts", "#Shorts"],
@@ -129,6 +220,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How Car Wipers Sweep Back and Forth From a One-Way Motor! 🌧️🚗",
         "core_principle": "continuous_rotary_crank_rocker_four_bar_linkage",
         "domain": "consumer_automotive_drivetrain",
+        "narrative_archetype": "impossible_mechanism",
+        "complexity": "medium",
         "hook_angle": "A continuous spinning electric motor drives an offset crank link so wiper blades oscillate back and forth smoothly",
         "description": "Your car wiper motor never switches direction—it spins forward nonstop in circles! An offset crank arm and pushrod linkage convert constant circles into rhythmic back-and-forth sweeps. #Engineering #Cars #Shorts",
         "tags": ["cars", "wipers", "engineering", "mechanics", "linkage", "automotive", "howitworks", "3D", "shorts", "#Shorts"],
@@ -157,6 +250,8 @@ TOPIC_BLUEPRINTS = [
         "title": "Why Torque Wrenches Snap Loudly at the Exact Bolt Tightness! 🔧💥",
         "core_principle": "spring_preloaded_tilting_toggle_block_slip",
         "domain": "consumer_automotive_tools",
+        "narrative_archetype": "failure_stress_test",
+        "complexity": "low",
         "hook_angle": "A spring-compressed tilting cube inside the wrench handle snaps sideways against the wall the instant bolt torque hits target",
         "description": "Click torque wrenches have no electronics inside—turning the handle squeezes a coil spring against a small tilting pivot block that snaps sideways into the steel tube with an unmistakable click! #Engineering #Tools #Shorts",
         "tags": ["wrench", "tools", "engineering", "mechanics", "cars", "physics", "howitworks", "3D", "shorts", "#Shorts"],
@@ -185,6 +280,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How Floating Plastic Balls Shut Off Water With Zero Sensors! 🚽💧",
         "core_principle": "buoyant_float_arm_leverage_seat_seal",
         "domain": "home_plumbing_mechanics",
+        "narrative_archetype": "everyday_engineering",
+        "complexity": "low",
         "hook_angle": "Rising tank water lifts a hollow air-filled float ball on a long lever arm multiplying tiny buoyancy into high-pressure valve seal",
         "description": "Inside your tank, a hollow plastic ball stops high-pressure city water without electricity! As water rises, a long lever multiplies the ball's float force to press a rubber plug tight over the inlet pipe. #Engineering #Plumbing #Shorts",
         "tags": ["plumbing", "physics", "engineering", "mechanics", "water", "home", "howitworks", "3D", "shorts", "#Shorts"],
@@ -213,6 +310,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How One Thin Screw Lifts a 4,000-Pound Car With One Hand! 🚗🔩",
         "core_principle": "self_locking_acme_lead_screw_diamond_lift",
         "domain": "consumer_automotive_tools",
+        "narrative_archetype": "impossible_mechanism",
+        "complexity": "high",
         "hook_angle": "Pulling two corners of a hinged diamond frame inward via fine screw threads converts tiny hand turns into massive upward lift",
         "description": "A trunk scissor jack weighs just a few pounds yet lifts an entire car safely! Fine screw threads pull the diamond side joints together, multiplying hand torque so friction locks the threads solid at any height. #Engineering #Cars #Shorts",
         "tags": ["cars", "jack", "engineering", "physics", "mechanics", "tools", "howitworks", "3D", "shorts", "#Shorts"],
@@ -241,6 +340,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How Wristwatches Stay Running Forever Without Any Battery! ⌚⚙️",
         "core_principle": "eccentric_gravity_oscillating_rotor_mainspring_winder",
         "domain": "precision_consumer_mechanics",
+        "narrative_archetype": "historical_micro_teardown",
+        "complexity": "high",
         "hook_angle": "An off-center half-disc weight swings down under gravity as your wrist moves, winding the coil mainspring steadily",
         "description": "Mechanical watches never need batteries or daily hand winding—a heavy half-circle rotor inside swings with every flick of your arm to coil the center spring tight! #Engineering #Watches #Shorts",
         "tags": ["watch", "watches", "engineering", "mechanics", "physics", "design", "howitworks", "3D", "shorts", "#Shorts"],
@@ -269,6 +370,8 @@ TOPIC_BLUEPRINTS = [
         "title": "How Ovens Hold 400°F Without Any Digital Thermometer! 🔥⚙️",
         "core_principle": "fluid_filled_capillary_tube_accordion_bellows",
         "domain": "kitchen_appliances_physics",
+        "narrative_archetype": "everyday_engineering",
+        "complexity": "high",
         "hook_angle": "Oil expanding inside an oven sensing bulb travels down a thin copper pipe to inflate accordion bellows that snap power off",
         "description": "Inside gas and electric ovens sits a thin copper tube ending in a metal bulb—heating the fluid pushes liquid down to expand ribbed bellows behind the knob, keeping temperature steady! #Engineering #Kitchen #Shorts",
         "tags": ["oven", "kitchen", "engineering", "physics", "appliances", "heat", "howitworks", "3D", "shorts", "#Shorts"],
@@ -279,7 +382,7 @@ TOPIC_BLUEPRINTS = [
             {"id": "l2", "text": "You would think electric wires measure heat inside old ovens."},
             {"id": "l3", "text": "Look behind that dial plate. A thin copper tube runs."},
             {"id": "l4", "text": "Oven heat swells liquid inside the bulb pushing metal bellows."},
-            {"id": "l5", "text": "Swollen ribs press a lever shutting burner heat off clean."},
+            {"id": "l5", "text": "Swollen ribs press levers that shut heat off clean explaining why"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "NO WIRES · FLUID PUSH"),
@@ -295,6 +398,38 @@ TOPIC_BLUEPRINTS = [
 ]
 
 
+def _select_variety_profile(spec):
+    """Rotate TTS voice, visual aesthetic palette, narrative archetype, and dynamic pacing avoiding consecutive repeats."""
+    vault = load_vault()
+    topics = vault.get("topics", [])
+    idx = len(topics)
+    last = topics[-1] if topics else {}
+
+    last_voice = last.get("tts_voice", "")
+    if spec.get("voice"):
+        voice = spec["voice"]
+    elif last_voice in VOICE_POOL:
+        voice = VOICE_POOL[(VOICE_POOL.index(last_voice) + 1) % len(VOICE_POOL)]
+    else:
+        voice = VOICE_POOL[idx % len(VOICE_POOL)]
+
+    last_aesthetic = last.get("visual_aesthetic", "")
+    palette_names = [p["name"] for p in AESTHETIC_PALETTES]
+    if last_aesthetic in palette_names:
+        aesthetic = AESTHETIC_PALETTES[(palette_names.index(last_aesthetic) + 1) % len(AESTHETIC_PALETTES)]
+    else:
+        aesthetic = AESTHETIC_PALETTES[idx % len(AESTHETIC_PALETTES)]
+
+    archetype_key = spec.get("narrative_archetype")
+    if archetype_key not in SCRIPT_ARCHETYPES:
+        keys = list(SCRIPT_ARCHETYPES.keys())
+        archetype_key = keys[idx % len(keys)]
+
+    complexity = spec.get("complexity", "medium")
+    pacing = PACING_PROFILES.get(complexity, PACING_PROFILES["medium"])
+    return voice, aesthetic, archetype_key, pacing
+
+
 def _pick_next_topics(count):
     return prioritize_topic_candidates(TOPIC_BLUEPRINTS)[:count]
 
@@ -303,14 +438,37 @@ def _write_project_files(spec):
     slug = spec["slug"]
     proj_dir = os.path.join(PROJECTS_DIR, slug)
     src_dir = os.path.join(proj_dir, "src")
+    assets_dir = os.path.join(proj_dir, "assets")
     os.makedirs(src_dir, exist_ok=True)
+    os.makedirs(assets_dir, exist_ok=True)
+
+    voice, aesthetic, narrative_key, pacing = _select_variety_profile(spec)
+    archetype_info = SCRIPT_ARCHETYPES[narrative_key]
+    c0, c1, c2 = aesthetic["bg"]
+    acc1 = aesthetic["acc1"]
+    acc2 = aesthetic["acc2"]
+    acc_hud = aesthetic["hud"]
+    badge_col = aesthetic["badge"]
+    frame_col = aesthetic["frame"]
+    glass_col = aesthetic["glass"]
+    key_col = aesthetic["key_color"]
+    rim_col = aesthetic["rim_color"]
+
+    write_studio_hdr(os.path.join(assets_dir, "studio.hdr"), preset_name=aesthetic["name"])
 
     with open(os.path.join(proj_dir, "FACTS.md"), "w", encoding="utf-8") as f:
         f.write(f"# {slug} — Engineering Facts\n\n- **Principle:** `{spec['core_principle']}`\n- **How it works:** {spec['hook_angle']}.\n")
     with open(os.path.join(proj_dir, "TREATMENT.md"), "w", encoding="utf-8") as f:
-        f.write(f"# Treatment: {slug}\n\n- 5-beat 3D cutaway teardown ({spec['archetype']}) with immediate motion at t=0.0s, translucent housing, and safe-zone HUD.\n")
+        f.write(
+            f"# Treatment: {slug}\n\n"
+            f"- 5-beat 3D cutaway teardown ({spec['archetype']}) | Narrative: **{archetype_info['label']}** (`{narrative_key}`)\n"
+            f"- Aesthetic: **{aesthetic['name']}** | Pacing: `{pacing['name']}` ({pacing['speed']}x, {pacing['bpm']} BPM)\n"
+        )
     with open(os.path.join(proj_dir, "CREDITS"), "w", encoding="utf-8") as f:
-        f.write(f"Project: {slug}\nStyle: Exploded Teardown (Parametric 3D Cutaway)\nFramework: Lemo-Opuscar\nVoice: Kokoro ONNX am_michael\n")
+        f.write(
+            f"Project: {slug}\nStyle: Exploded Teardown ({aesthetic['name']})\n"
+            f"Framework: Lemo-Opuscar\nVoice: Kokoro ONNX {voice}\n"
+        )
 
     meta_doc = {
         "slug": slug,
@@ -322,6 +480,12 @@ def _write_project_files(spec):
         "core_principle": spec["core_principle"],
         "domain": spec["domain"],
         "hook_angle": spec["hook_angle"],
+        "tts_voice": voice,
+        "visual_aesthetic": aesthetic["name"],
+        "narrative_archetype": narrative_key,
+        "pacing_profile": pacing["name"],
+        "circular_loop": True,
+        "hdr_environment": aesthetic["name"],
         "poster_time": 12.2,
         "video_file": f"{slug}.mp4",
         "poster_file": "poster.jpg",
@@ -331,7 +495,13 @@ def _write_project_files(spec):
         json.dump(meta_doc, f, indent=2)
 
     lines_doc = [
-        {"id": ln["id"], "text": ln["text"], "voice": "am_michael", "speed": 1.09, "lang": "en-us"}
+        {
+            "id": ln["id"],
+            "text": ln["text"],
+            "voice": voice,
+            "speed": float(ln.get("speed", max(1.10, pacing["speed"]) if ln["id"] == "l1" else pacing["speed"])),
+            "lang": "en-us",
+        }
         for ln in spec["lines"]
     ]
     with open(os.path.join(proj_dir, "lines.json"), "w", encoding="utf-8") as f:
@@ -426,7 +596,7 @@ from faster_whisper import WhisperModel
 HERE = os.path.dirname(os.path.abspath(__file__))
 lines_data = json.load(open(os.path.join(HERE, "lines.json"), encoding="utf-8"))
 dur_map = json.load(open(os.path.join(HERE, "voices", "dur.json"), encoding="utf-8"))
-LEAD_IN, GAP_HOOK, GAP, TAIL = 0.06, 0.52, 0.22, 0.18
+LEAD_IN, GAP_HOOK, GAP, TAIL = 0.06, {pacing['gap_hook']}, {pacing['gap']}, {pacing['tail']}
 beat_meta = {json.dumps(beat_meta_dict, indent=4)}
 
 cursor, voice_lines, secs = LEAD_IN, [], []
@@ -515,10 +685,10 @@ dim_cues = [
     {{"id": "d2", "label": {json.dumps(m["d2"])}, "t0": round(secs[3]["t"] + 0.20, 3), "t1": round(secs[4]["t"] - 0.10, 3)}},
 ]
 
-json.dump({{"dur": DUR, "fps": 24, "bpm": 128, "secs": secs, "voice_lines": voice_lines, "callouts": callouts, "dimension_cues": dim_cues}}, open(os.path.join(HERE, "timeline.json"), "w", encoding="utf-8"), indent=2)
+json.dump({{"dur": DUR, "fps": 24, "bpm": {pacing['bpm']}, "secs": secs, "voice_lines": voice_lines, "callouts": callouts, "dimension_cues": dim_cues}}, open(os.path.join(HERE, "timeline.json"), "w", encoding="utf-8"), indent=2)
 os.makedirs(os.path.join(HERE, "src"), exist_ok=True)
 with open(os.path.join(HERE, "src", "timeline.js"), "w", encoding="utf-8") as f:
-    f.write(f"export const DUR = {{DUR}};\\nexport const FPS = 24;\\nexport const BPM = 128;\\n\\nexport const SECS = {{json.dumps(secs, indent=2)}};\\n\\nexport const VOICE_LINES = {{json.dumps(voice_lines, indent=2)}};\\n\\nexport const CALLOUTS = {{json.dumps(callouts, indent=2)}};\\n\\nexport const DIMENSION_CUES = {{json.dumps(dim_cues, indent=2)}};\\n")
+    f.write(f"export const DUR = {{DUR}};\\nexport const FPS = 24;\\nexport const BPM = {pacing['bpm']};\\n\\nexport const SECS = {{json.dumps(secs, indent=2)}};\\n\\nexport const VOICE_LINES = {{json.dumps(voice_lines, indent=2)}};\\n\\nexport const CALLOUTS = {{json.dumps(callouts, indent=2)}};\\n\\nexport const DIMENSION_CUES = {{json.dumps(dim_cues, indent=2)}};\\n")
 with open(os.path.join(HERE, "src", "karaoke.js"), "w", encoding="utf-8") as f:
     f.write(f"export const KARAOKE_CHUNKS = {{json.dumps(all_chunks, indent=2)}};\\n")
 os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
@@ -527,14 +697,14 @@ print(f"DUR={{DUR:.2f}}s | {{len(all_chunks)}} karaoke chunks")
 ''')
 
     with open(os.path.join(proj_dir, "mix.py"), "w", encoding="utf-8") as f:
-        f.write('''"""Delegate project audio mix to core/mix.py procedural mechanical foley + -14 LUFS builder."""
+        f.write(f'''"""Delegate project audio mix to core/mix.py procedural mechanical foley + -14 LUFS builder."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKSPACE = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(WORKSPACE, "core"))
 from mix import build_short_mix
 if __name__ == "__main__":
-    build_short_mix(HERE, bpm=128)
+    build_short_mix(HERE, bpm={pacing['bpm']})
 ''')
 
     with open(os.path.join(proj_dir, "build.sh"), "w", encoding="utf-8") as f:
@@ -554,32 +724,119 @@ node core/render/video.mjs "$HERE" --size 1080x1920 --fps 24 --workers 2 --out "
 sh core/render/mux.sh "$HERE/out/video.mp4" "$HERE/out/mix.wav" "$HERE/{slug}.mp4" 24 1
 """)
 
-    c0, c1, c2, acc1, acc2 = spec["palette"]
     with open(os.path.join(src_dir, "scene.js"), "w", encoding="utf-8") as f:
         f.write(f"""import * as THREE from 'three';
-import {{ makePost }} from '/core/three/post.js';
+import {{ RGBELoader }} from 'three/addons/loaders/RGBELoader.js';
+import {{ EffectComposer }} from 'three/addons/postprocessing/EffectComposer.js';
+import {{ RenderPass }} from 'three/addons/postprocessing/RenderPass.js';
+import {{ SSAOPass }} from 'three/addons/postprocessing/SSAOPass.js';
+import {{ UnrealBloomPass }} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {{ OutputPass }} from 'three/addons/postprocessing/OutputPass.js';
+import {{ ShaderPass }} from 'three/addons/postprocessing/ShaderPass.js';
+import {{ FXAAShader }} from 'three/addons/shaders/FXAAShader.js';
 
-export function createStudioScene(canvas, W, H) {{
+export function createMachinedNormalMaps() {{
+  const size = 128;
+  const brushed = new Uint8Array(size * size * 4);
+  const grain = new Uint8Array(size * size * 4);
+  const rough = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {{
+    const band = Math.sin(y * 1.73) * 14 + Math.cos(y * 3.91) * 9;
+    for (let x = 0; x < size; x++) {{
+      const i = (y * size + x) * 4;
+      const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      const noise = (hash - Math.floor(hash)) - 0.5;
+      const nx = Math.max(0, Math.min(255, Math.round(128 + noise * 18)));
+      const ny = Math.max(0, Math.min(255, Math.round(128 + band + noise * 12)));
+      brushed[i] = nx; brushed[i + 1] = ny; brushed[i + 2] = 250; brushed[i + 3] = 255;
+
+      const gnx = Math.max(0, Math.min(255, Math.round(128 + noise * 30)));
+      const gny = Math.max(0, Math.min(255, Math.round(128 + ((Math.sin((x + y) * 2.3)) * 10) + noise * 24)));
+      grain[i] = gnx; grain[i + 1] = gny; grain[i + 2] = 248; grain[i + 3] = 255;
+
+      const rv = Math.max(30, Math.min(235, Math.round(132 + band * 1.4 + noise * 36)));
+      rough[i] = rv; rough[i + 1] = rv; rough[i + 2] = rv; rough[i + 3] = 255;
+    }}
+  }}
+  const mk = (buf, srgb = false) => {{
+    const t = new THREE.DataTexture(buf, size, size, THREE.RGBAFormat);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3, 3);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  }};
+  return {{ brushedNormal: mk(brushed), grainNormal: mk(grain), metalRoughness: mk(rough) }};
+}}
+
+export async function createStudioScene(canvas, W, H) {{
   const renderer = new THREE.WebGLRenderer({{ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }});
   renderer.setSize(W, H, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.26;
+  renderer.toneMappingExposure = 1.18;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
   const scene = new THREE.Scene();
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(256, 200, 20, 256, 256, 360);
   g.addColorStop(0, '{c0}'); g.addColorStop(0.55, '{c1}'); g.addColorStop(1, '{c2}');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; scene.background = tex;
+  const bgTex = new THREE.CanvasTexture(c); bgTex.colorSpace = THREE.SRGBColorSpace; scene.background = bgTex;
+
+  // Automated HDRI IBL via RGBELoader + PMREMGenerator (zero flat ambient/hemisphere fill)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const hdrTex = await new RGBELoader().loadAsync('./assets/studio.hdr');
+  const envRT = pmrem.fromEquirectangular(hdrTex);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 1.35;
+  hdrTex.dispose();
+  pmrem.dispose();
+
   const camera = new THREE.PerspectiveCamera(36, W / H, 0.05, 40);
-  scene.add(new THREE.HemisphereLight(0xeef6ff, 0x202630, 1.42));
-  const keyLight = new THREE.DirectionalLight(0xfff4e2, 2.8); keyLight.position.set(2.4, 3.2, 3.4); scene.add(keyLight);
-  const fillLight = new THREE.DirectionalLight(0xb2d4f5, 1.28); fillLight.position.set(-2.5, 1.0, 2.0); scene.add(fillLight);
-  const rimLight = new THREE.DirectionalLight(0xffcf9e, 2.35); scene.add(rimLight);
-  const accentGlow = new THREE.PointLight(0xff6b3d, 0.4, 2.5, 1.6); accentGlow.position.set(0.0, 0.08, 0.48); scene.add(accentGlow);
-  const post = makePost(renderer, scene, camera, W, H, {{ ssaa: 1.25, ao: true, aoRadius: 0.20, aoAmt: 0.65 }});
-  post.bloom.strength = 0.28; post.bloom.threshold = 1.15; post.dof.aper = 1.8; post.dof.maxCoc = 6;
-  return {{ renderer, scene, camera, rimLight, accentGlow, post }};
+  const keyLight = new THREE.DirectionalLight({key_col}, 2.9);
+  keyLight.position.set(2.4, 3.2, 3.4);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 0.5;
+  keyLight.shadow.camera.far = 12;
+  keyLight.shadow.camera.left = -1.8;
+  keyLight.shadow.camera.right = 1.8;
+  keyLight.shadow.camera.top = 1.8;
+  keyLight.shadow.camera.bottom = -1.8;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight({rim_col}, 2.1);
+  rimLight.position.set(-2.2, 1.8, -2.4);
+  scene.add(rimLight);
+
+  const accentGlow = new THREE.PointLight('{acc2}', 0.55, 2.8, 1.6);
+  accentGlow.position.set(0.0, 0.08, 0.48);
+  scene.add(accentGlow);
+
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, {{ type: THREE.HalfFloatType }}));
+  const renderPass = new RenderPass(scene, camera);
+  const ssaoPass = new SSAOPass(scene, camera, W, H);
+  ssaoPass.kernelRadius = 0.28;
+  ssaoPass.minDistance = 0.0012;
+  ssaoPass.maxDistance = 0.14;
+  ssaoPass.output = SSAOPass.OUTPUT.Default;
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.18, 0.36, 1.25);
+  const outputPass = new OutputPass();
+  const fxaaPass = new ShaderPass(FXAAShader);
+  fxaaPass.material.uniforms['resolution'].value.set(1 / W, 1 / H);
+
+  composer.addPass(renderPass);
+  composer.addPass(ssaoPass);
+  composer.addPass(bloomPass);
+  composer.addPass(outputPass);
+  composer.addPass(fxaaPass);
+
+  const post = {{ composer, ssao: ssaoPass, bloom: bloomPass, fxaa: fxaaPass }};
+  return {{ renderer, scene, camera, keyLight, rimLight, accentGlow, post, maps: createMachinedNormalMaps() }};
 }}
 """)
 
@@ -609,11 +866,11 @@ export function drawOverlay(ctx, t, camera, anchors, w, h, midActive, finalActiv
   const texts = [];
   ctx.save();
   ctx.font = `600 18px ${{FONT_MONO}}`; ctx.fillStyle = 'rgba(241, 239, 233, 0.54)'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.fillText('EXPLODED TEARDOWN · PARAMETRIC MODEL', 64, 140);
-  texts.push({{ id: 'hdr_model', text: 'EXPLODED TEARDOWN · PARAMETRIC MODEL', x0: 64, y0: 140, x1: 540, y1: 166, pass: true }});
+  ctx.fillText('EXPLODED TEARDOWN · {aesthetic["tag"]}', 64, 140);
+  texts.push({{ id: 'hdr_model', text: 'EXPLODED TEARDOWN · {aesthetic["tag"]}', x0: 64, y0: 140, x1: 540, y1: 166, pass: true }});
   const statStr = finalActive ? '{s2}' : (midActive ? '{s1}' : '{s0}');
   ctx.font = `700 22px ${{FONT_MONO}}`; ctx.textAlign = 'right';
-  ctx.fillStyle = finalActive ? '#6ee7b7' : (midActive ? '#f6be45' : '#ff6b3d');
+  ctx.fillStyle = finalActive ? '{badge_col}' : (midActive ? '{acc1}' : '{acc_hud}');
   ctx.fillText(statStr, w - 64, 138);
   texts.push({{ id: 'live_stat', text: statStr, x0: w - 380, y0: 138, x1: w - 64, y1: 168, pass: true }});
   ctx.restore();
@@ -627,19 +884,19 @@ export function drawOverlay(ctx, t, camera, anchors, w, h, midActive, finalActiv
     ctx.save(); ctx.globalAlpha = alpha;
     if (pt.visible) {{
       const targetX = clamp(pt.x, 70, w - 70), targetY = clamp(pt.y, 380, 1110);
-      ctx.strokeStyle = '#ff6b3d'; ctx.lineWidth = 2.8; ctx.beginPath();
+      ctx.strokeStyle = '{acc_hud}'; ctx.lineWidth = 2.8; ctx.beginPath();
       ctx.moveTo(cardX + 42, cardY + cardH); ctx.lineTo(cardX + cardW * 0.45, cardY + cardH + 20); ctx.lineTo(targetX, targetY); ctx.stroke();
-      ctx.fillStyle = '#ff6b3d'; ctx.beginPath(); ctx.arc(targetX, targetY, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '{acc_hud}'; ctx.beginPath(); ctx.arc(targetX, targetY, 7, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#f1efe9'; ctx.lineWidth = 2; ctx.stroke();
     }}
     const slideOffset = (1 - fadeIn) * 14;
     ctx.fillStyle = 'rgba(13, 14, 16, 0.90)'; drawRoundedRect(ctx, cardX - slideOffset, cardY, cardW, cardH, 12); ctx.fill();
     ctx.strokeStyle = 'rgba(241, 239, 233, 0.20)'; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = '#ff6b3d'; ctx.font = `700 22px ${{FONT_MONO}}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '{acc_hud}'; ctx.font = `700 22px ${{FONT_MONO}}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(c.index, cardX + 22 - slideOffset, cardY + 16);
     ctx.fillStyle = 'rgba(241, 239, 233, 0.88)'; ctx.font = `700 24px ${{FONT_SANS}}`;
     ctx.fillText(c.title, cardX + 68 - slideOffset, cardY + 14);
-    ctx.fillStyle = c.id === 'c5' ? '#6ee7b7' : '#ff6b3d'; ctx.font = `800 58px ${{FONT_SANS}}`;
+    ctx.fillStyle = c.id === 'c5' ? '{badge_col}' : '{acc_hud}'; ctx.font = `800 58px ${{FONT_SANS}}`;
     const mw = ctx.measureText(c.metric).width;
     if (mw > cardW - 44) ctx.font = `800 ${{Math.floor(58 * ((cardW - 44) / mw))}}px ${{FONT_SANS}}`;
     ctx.fillText(c.metric, cardX + 22 - slideOffset, cardY + 46);
@@ -656,12 +913,12 @@ export function drawOverlay(ctx, t, camera, anchors, w, h, midActive, finalActiv
     if (!pL.visible || !pR.visible) continue;
     const x1 = clamp(pL.x, 86, w - 86), y1 = clamp(pL.y - 12, 420, 1085);
     const x2 = clamp(lerp(x1, pR.x, grow), 86, w - 86), y2 = clamp(lerp(y1, pR.y - 12, grow), 420, 1085);
-    ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = '#ff6b3d'; ctx.lineWidth = 2.8; ctx.beginPath();
+    ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = '{acc_hud}'; ctx.lineWidth = 2.8; ctx.beginPath();
     ctx.moveTo(x1, y1 - 12); ctx.lineTo(x1, y1 + 12); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.moveTo(x2, y2 - 12); ctx.lineTo(x2, y2 + 12); ctx.stroke();
     const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
     ctx.font = `700 21px ${{FONT_MONO}}`; const tw = ctx.measureText(d.label).width + 28;
     ctx.fillStyle = 'rgba(13, 14, 16, 0.92)'; drawRoundedRect(ctx, midX - tw / 2, midY - 20, tw, 40, 8); ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 107, 61, 0.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = '{acc_hud}'; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.fillStyle = '#f1efe9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.label, midX, midY); ctx.restore();
     texts.push({{ id: `dim_${{d.id}}`, text: d.label, x0: midX - tw / 2, y0: midY - 20, x1: midX + tw / 2, y1: midY + 20 }});
   }}
@@ -690,7 +947,7 @@ export function drawOverlay(ctx, t, camera, anchors, w, h, midActive, finalActiv
     chunk.words.forEach((wd, idx) => {{
       const isActive = idx === activeIdx;
       ctx.font = isActive ? fittedActiveFont : fittedBaseFont; ctx.lineWidth = isActive ? 8 : 7; ctx.strokeStyle = 'rgba(8, 10, 14, 0.96)';
-      ctx.strokeText(wd.text, curX, capY); ctx.fillStyle = isActive ? '#ff6b3d' : '#f1efe9'; ctx.fillText(wd.text, curX, capY);
+      ctx.strokeText(wd.text, curX, capY); ctx.fillStyle = isActive ? '{acc_hud}' : '#f1efe9'; ctx.fillText(wd.text, curX, capY);
       curX += widths[idx] + gap;
     }});
     ctx.restore();
@@ -703,15 +960,40 @@ function lerp(a, b, t) {{ return a + (b - a) * t; }}
     with open(os.path.join(src_dir, "parts.js"), "w", encoding="utf-8") as f:
         f.write(f"""import * as THREE from 'three';
 
-export function createMaterials() {{
+export function createMaterials(maps = {{}}) {{
+  const brushedN = maps.brushedNormal || null;
+  const grainN = maps.grainNormal || null;
+  const roughM = maps.metalRoughness || null;
   return {{
-    glassShell: new THREE.MeshPhysicalMaterial({{ color: 0xaab8cc, metalness: 0.16, roughness: 0.22, transparent: true, opacity: 0.24, depthWrite: false }}),
-    steelFrame: new THREE.MeshStandardMaterial({{ color: 0xcbd5e1, roughness: 0.26, metalness: 0.88 }}),
-    darkCore: new THREE.MeshStandardMaterial({{ color: 0x475569, roughness: 0.34, metalness: 0.80 }}),
-    accentOne: new THREE.MeshStandardMaterial({{ color: '{acc1}', roughness: 0.28, metalness: 0.55, emissive: new THREE.Color('{acc1}'), emissiveIntensity: 0.25 }}),
-    accentTwo: new THREE.MeshStandardMaterial({{ color: '{acc2}', roughness: 0.26, metalness: 0.45, emissive: new THREE.Color('{acc2}'), emissiveIntensity: 0.35 }}),
-    brassGold: new THREE.MeshStandardMaterial({{ color: 0xf6be45, roughness: 0.24, metalness: 0.84 }}),
-    vectorMat: new THREE.MeshStandardMaterial({{ color: 0xf6be45, emissive: 0x6b4800, emissiveIntensity: 0.55, roughness: 0.3, transparent: true, opacity: 0.0 }}),
+    glassShell: new THREE.MeshPhysicalMaterial({{
+      color: '{glass_col}', metalness: 0.06, roughness: 0.10, clearcoat: 1.0, clearcoatRoughness: 0.06,
+      ior: 1.5, envMapIntensity: 1.75, transparent: true, opacity: 0.22, depthWrite: false,
+    }}),
+    steelFrame: new THREE.MeshStandardMaterial({{
+      color: '{frame_col}', roughness: 0.28, metalness: 0.92, envMapIntensity: 1.45,
+      normalMap: brushedN, normalScale: new THREE.Vector2(0.32, 0.32), roughnessMap: roughM,
+    }}),
+    darkCore: new THREE.MeshStandardMaterial({{
+      color: 0x3b4656, roughness: 0.42, metalness: 0.82, envMapIntensity: 1.30,
+      normalMap: grainN, normalScale: new THREE.Vector2(0.28, 0.28), roughnessMap: roughM,
+    }}),
+    accentOne: new THREE.MeshPhysicalMaterial({{
+      color: '{acc1}', roughness: 0.28, metalness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.18,
+      envMapIntensity: 1.40, normalMap: grainN, normalScale: new THREE.Vector2(0.24, 0.24),
+      emissive: new THREE.Color('{acc1}'), emissiveIntensity: 0.22,
+    }}),
+    accentTwo: new THREE.MeshPhysicalMaterial({{
+      color: '{acc2}', roughness: 0.24, metalness: 0.54, clearcoat: 0.42, clearcoatRoughness: 0.16,
+      envMapIntensity: 1.45, normalMap: brushedN, normalScale: new THREE.Vector2(0.26, 0.26),
+      emissive: new THREE.Color('{acc2}'), emissiveIntensity: 0.32,
+    }}),
+    brassGold: new THREE.MeshStandardMaterial({{
+      color: 0xf6be45, roughness: 0.22, metalness: 0.94, envMapIntensity: 1.55,
+      normalMap: brushedN, normalScale: new THREE.Vector2(0.30, 0.30), roughnessMap: roughM,
+    }}),
+    vectorMat: new THREE.MeshStandardMaterial({{
+      color: 0xf6be45, emissive: 0x6b4800, emissiveIntensity: 0.55, roughness: 0.30, transparent: true, opacity: 0.0,
+    }}),
   }};
 }}
 
@@ -840,6 +1122,14 @@ export function buildMechanism(mats) {{
   anchors.plugRight.position.set(0.38, -0.04, 0.18);
   root.add(anchors.partA, anchors.housing, anchors.partB, anchors.partC, anchors.partD, anchors.plugLeft, anchors.plugRight);
 
+  root.traverse(obj => {{
+    if (obj.isMesh) {{
+      const isGlass = obj.material && obj.material.transparent;
+      obj.castShadow = !isGlass;
+      obj.receiveShadow = true;
+    }}
+  }});
+
   return {{ root, parts, anchors }};
 }}
 """)
@@ -857,8 +1147,8 @@ const W = window.innerWidth || 1080, H = window.innerHeight || 1920;
 hudCanvas.width = W; hudCanvas.height = H;
 const hudCtx = hudCanvas.getContext('2d');
 
-const { scene, camera, rimLight, accentGlow, post } = createStudioScene(glCanvas, W, H);
-const mats = createMaterials();
+const { scene, camera, rimLight, accentGlow, post, maps } = await createStudioScene(glCanvas, W, H);
+const mats = createMaterials(maps);
 const assembly = buildMechanism(mats);
 scene.add(assembly.root);
 
@@ -886,6 +1176,8 @@ window.EV = [
 function updateSceneAndHud(t) {
   t = clamp(t, 0, DUR);
   const p = assembly.parts;
+  const loopPhase = DUR > 0 ? (t / DUR) : 0;
+  const twoPiPhase = loopPhase * Math.PI * 2;
   const openPulse = Math.sin(seg(t, 0.0, 1.1) * Math.PI);
   const engage = eio(seg(t, tBeat4, tBeat5 - 0.1)) * (1 - seg(t, DUR - 0.55, DUR));
   const finalTrip = eo(seg(t, tBeat5 - 0.05, tBeat5 + 0.45)) * (1 - seg(t, DUR - 0.55, DUR));
@@ -893,7 +1185,7 @@ function updateSceneAndHud(t) {
 
   if (p.mode === 'iris_blades') {
     p.blades.forEach((b, i) => { b.rotation.z = (i / 8) * Math.PI * 2 + lerp(0.0, 0.62, act); });
-    p.coreHub.rotation.z = t * 0.45;
+    p.coreHub.rotation.z = twoPiPhase * 1.0;
   } else if (p.mode === 'pin_tumbler') {
     const keyIn = Math.max(Math.sin(seg(t, 0.0, 1.2) * Math.PI) * 0.7, eio(seg(t, tBeat3 + 0.3, tBeat5 + 0.3))) * (1 - seg(t, DUR - 0.55, DUR));
     p.keyBlade.position.x = lerp(-0.72, 0.02, keyIn);
@@ -905,16 +1197,17 @@ function updateSceneAndHud(t) {
     });
     p.coreHub.rotation.x = finalTrip * 0.65;
   } else if (p.mode === 'toaster_carriage') {
-    const downAmt = (1 - finalTrip) * (1 - seg(t, 0.0, 0.45) * 0.5);
-    p.rack.position.y = lerp(0.28, -0.18, downAmt);
-    mats.accentTwo.emissiveIntensity = downAmt * 0.85;
-    p.springs.forEach(s => { s.scale.y = lerp(1.15, 0.55, downAmt); });
+    const downAmt = Math.sin(seg(t, 0.0, 0.9) * Math.PI) * 0.45 + eio(seg(t, 0.9, tBeat5 - 0.1)) * (1 - finalTrip);
+    const loopReset = 1 - seg(t, DUR - 0.55, DUR);
+    const amt = clamp(downAmt * loopReset, 0, 1);
+    p.rack.position.y = lerp(0.28, -0.18, amt);
+    mats.accentTwo.emissiveIntensity = amt * 0.85;
+    p.springs.forEach(s => { s.scale.y = lerp(1.15, 0.55, amt); });
   } else if (p.mode === 'eddy_cup') {
-    const spinRate = 3.2 + engage * 4.5;
-    p.magnet.rotation.z = t * spinRate;
+    p.magnet.rotation.z = twoPiPhase * (8 + Math.round(engage * 2));
     p.needleGroup.rotation.z = lerp(-0.85, 0.85, act);
   } else if (p.mode === 'four_bar_wiper') {
-    const ang = t * 3.4;
+    const ang = twoPiPhase * 6.0;
     p.crank.rotation.z = ang;
     p.wiperPivot.rotation.z = Math.sin(ang) * 0.68;
     p.rod.position.x = Math.cos(ang) * 0.12;
@@ -923,7 +1216,7 @@ function updateSceneAndHud(t) {
     p.cube.position.x = lerp(0.0, 0.08, act);
     p.coreHub.rotation.z = lerp(-0.12, 0.18, act);
   } else if (p.rotor) {
-    p.rotor.rotation.z = Math.sin(t * 2.2) * 0.42 + finalTrip * 0.35;
+    p.rotor.rotation.z = Math.sin(twoPiPhase * 5.0) * 0.42 + finalTrip * 0.35;
   }
 
   mats.accentTwo.emissiveIntensity = lerp(0.32, 0.78, act);
@@ -936,10 +1229,18 @@ function updateSceneAndHud(t) {
   camera.fov = fov; camera.position.set(cx, cy, cz); camera.lookAt(tx, ty, tz);
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); assembly.root.updateMatrixWorld(true);
   rimLight.position.set(-cx * 0.85, cy + 1.6, -cz * 0.8);
-  post.dof.focus = camera.position.distanceTo(new THREE.Vector3(tx, ty, tz));
   lastTexts = drawOverlay(hudCtx, t, camera, assembly.anchors, W, H, t >= tBeat4 - 0.1, t >= tBeat5 - 0.1 && t < DUR - 0.5);
 }
 
+window.LOOP_SNAPSHOT = t => {
+  updateSceneAndHud(t);
+  return {
+    cam: camTrack(t),
+    hubRot: [assembly.parts.coreHub.rotation.x, assembly.parts.coreHub.rotation.y, assembly.parts.coreHub.rotation.z],
+    rotorRot: assembly.parts.rotor ? assembly.parts.rotor.rotation.z : 0,
+    crankRot: assembly.parts.crank ? assembly.parts.crank.rotation.z : 0,
+  };
+};
 window.TEXTS = t => { updateSceneAndHud(t); return lastTexts; };
 window.render = function render(t) { updateSceneAndHud(t); post.composer.render(); };
 window.READY = true;

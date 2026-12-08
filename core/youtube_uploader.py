@@ -13,6 +13,10 @@ SCOPES = [
 WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_TOKEN = os.path.join(WORKSPACE_ROOT, "client_secrets", "token.json")
 DEFAULT_HISTORY = os.path.join(WORKSPACE_ROOT, "projects", "history.json")
+CORE_DIR = os.path.dirname(os.path.abspath(__file__))
+if CORE_DIR not in sys.path:
+    sys.path.insert(0, CORE_DIR)
+from vault import atomic_write_json  # noqa: E402
 
 
 class HeadlessAuthError(RuntimeError):
@@ -138,8 +142,7 @@ def update_history(history_path, project_dir, slug, video_id, privacy, title):
             "uploaded_at": now_iso,
         })
 
-    with open(history_path, "w", encoding="utf-8") as f:
-        json.dump(hist, f, indent=2)
+    atomic_write_json(history_path, hist)
 
     vault_path = os.path.join(WORKSPACE_ROOT, "projects", "topics_vault.json")
     if os.path.exists(vault_path):
@@ -149,8 +152,7 @@ def update_history(history_path, project_dir, slug, video_id, privacy, title):
             for item in vdata.get("topics", []):
                 if item.get("slug") == slug:
                     item["upload_status"] = "uploaded"
-            with open(vault_path, "w", encoding="utf-8") as f:
-                json.dump(vdata, f, indent=2)
+            atomic_write_json(vault_path, vdata)
         except Exception:
             pass
 

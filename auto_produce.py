@@ -16,6 +16,7 @@ sys.path.insert(0, CORE_DIR)
 
 from cleanup import cleanup_project, remove_path  # noqa: E402
 from quality_gate import audit_script_and_scene, audit_timeline_pacing, check_active_motion_at_zero, enforce_quality  # noqa: E402
+from vault import atomic_write_json  # noqa: E402
 from youtube_uploader import load_metadata, upload_project  # noqa: E402
 
 
@@ -141,8 +142,7 @@ def record_ready_history(proj, history_path=DEFAULT_HISTORY, status_label="ready
             item["duration_sec"] = dur_sec
         topics.append(item)
 
-    with open(history_path, "w", encoding="utf-8") as f:
-        json.dump(hist, f, indent=2)
+    atomic_write_json(history_path, hist)
     print(f"Logged {status_label} to {history_path}")
 
 

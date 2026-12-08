@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import tempfile
 from datetime import datetime, timezone
 
 WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,10 +43,35 @@ def load_vault(vault_path=DEFAULT_VAULT):
     return data
 
 
+def atomic_write_text(path, text):
+    """Write text atomically via a same-directory temp file + fsync + os.replace."""
+    abs_path = os.path.abspath(path)
+    parent = os.path.dirname(abs_path)
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, abs_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def atomic_write_json(path, data, indent=2, ensure_ascii=False):
+    """Serialize JSON atomically via temp file + fsync + os.replace to prevent 0-byte corruption."""
+    payload = json.dumps(data, indent=indent, ensure_ascii=ensure_ascii)
+    atomic_write_text(path, payload)
+
+
 def save_vault(data, vault_path=DEFAULT_VAULT):
-    os.makedirs(os.path.dirname(vault_path), exist_ok=True)
-    with open(vault_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+    atomic_write_json(vault_path, data)
 
 
 def check_unique_topic(slug, core_principle, allow_existing_slug=False, vault_path=DEFAULT_VAULT):
@@ -111,6 +137,9 @@ def upsert_topic(entry, vault_path=DEFAULT_VAULT):
         "created_at": entry.get("created_at") or now_iso,
         "upload_status": entry.get("upload_status", "awaiting_approval"),
     }
+    for opt_k in ("tts_voice", "visual_aesthetic", "narrative_archetype"):
+        if entry.get(opt_k):
+            record[opt_k] = entry[opt_k]
     topics.append(record)
     save_vault(data, vault_path)
     return record

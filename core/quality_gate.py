@@ -5,11 +5,20 @@ import math
 import os
 import re
 
+MIN_HOOK_WORDS = 4
 MAX_HOOK_WORDS = 6
+MIN_HOOK_SEC = 1.40
 MAX_HOOK_SEC = 1.80
-MIN_TOTAL_WORDS = 48
+MIN_TOTAL_WORDS = 46
 TARGET_MAX_WORDS = 52
 MAX_TOTAL_WORDS = 56
+MIN_DURATION_SEC = 14.0
+MAX_DURATION_SEC = 24.0
+
+LOOP_CONNECTORS = {
+    "how", "why", "so", "until", "where", "when", "that", "which",
+    "because", "as", "and", "before", "while", "showing", "proving", "making",
+}
 
 
 def _parse_cam_keyframes(main_js_text):
@@ -49,13 +58,25 @@ def audit_script_and_scene(project_dir, allow_extended=False):
 
     total_words = sum(len(ln["text"].split()) for ln in lines)
     l1_words = len(lines[0]["text"].split()) if lines else 0
-    if total_words > MAX_TOTAL_WORDS and not has_ext_reason:
+    if total_words < MIN_TOTAL_WORDS and not has_ext_reason:
+        errors.append(f"Script too short ({total_words} words < safety floor {MIN_TOTAL_WORDS})")
+    elif total_words > MAX_TOTAL_WORDS and not has_ext_reason:
         errors.append(f"Script too long ({total_words} words > {MAX_TOTAL_WORDS}; target {MIN_TOTAL_WORDS}-{TARGET_MAX_WORDS} words)")
     elif not (MIN_TOTAL_WORDS <= total_words <= TARGET_MAX_WORDS):
         warnings.append(f"Total word count {total_words} outside {MIN_TOTAL_WORDS}-{TARGET_MAX_WORDS} crisp target")
 
-    if l1_words > MAX_HOOK_WORDS:
+    if l1_words < MIN_HOOK_WORDS:
+        errors.append(f"Hook line l1 too brief ({l1_words} words < safety floor {MIN_HOOK_WORDS} words)")
+    elif l1_words > MAX_HOOK_WORDS:
         errors.append(f"Hook line l1 too long ({l1_words} words > strict max {MAX_HOOK_WORDS} words for <={MAX_HOOK_SEC:.2f}s hook)")
+
+    if meta.get("circular_loop") and lines:
+        l5_raw = lines[-1]["text"].strip()
+        if l5_raw.endswith((".", "!", "?")):
+            errors.append(f"Circular loop violation: closing line l5 ends with terminal punctuation '{l5_raw[-1]}' instead of flowing into l1")
+        l5_last_word = re.findall(r"[a-z]+", l5_raw.lower())
+        if not l5_last_word or l5_last_word[-1] not in LOOP_CONNECTORS:
+            errors.append(f"Circular loop violation: l5 must end with a grammatical connector ({sorted(LOOP_CONNECTORS)[:6]}...) flowing into l1")
 
     if os.path.exists(main_path):
         main_txt = open(main_path, encoding="utf-8").read()
@@ -78,9 +99,9 @@ def audit_script_and_scene(project_dir, allow_extended=False):
                     f"Opening visual lacks immediate camera/part motion at t=0.0s (first keyframe move {early_move:.3f} < 0.08)"
                 )
             end_diff = max(abs(a - b) for a, b in zip(poses[0], poses[-1]))
-            if end_diff > 0.01:
+            if end_diff > 0.001:
                 errors.append(
-                    f"camTrack start/end loop mismatch (max delta {end_diff:.3f} > 0.01); match first & last keyframes"
+                    f"camTrack start/end loop mismatch (max delta {end_diff:.4f} > 0.001); match first & last keyframes"
                 )
     else:
         errors.append("Missing src/main.js")
@@ -100,7 +121,7 @@ def audit_script_and_scene(project_dir, allow_extended=False):
 
 
 def audit_timeline_pacing(project_dir, allow_extended=False):
-    """Post-karaoke check: 16.0-18.5s crisp runtime, <=2.00s hook, <=0.35s tail dead air."""
+    """Post-karaoke check: flexible 14.0-24.0s runtime, 1.40-1.85s hook bounds, <=0.35s tail dead air."""
     proj = os.path.abspath(project_dir)
     tl_path = os.path.join(proj, "timeline.json")
     meta_path = os.path.join(proj, "METADATA.json")
@@ -118,8 +139,10 @@ def audit_timeline_pacing(project_dir, allow_extended=False):
     vlines = tl.get("voice_lines", [])
     secs = tl.get("secs", [])
 
-    if (dur < 16.0 or dur > 18.5) and not has_ext_reason:
-        errors.append(f"Runtime {dur:.2f}s outside strict 16.0-18.5s target (set METADATA.extra_visual_beat_reason only for extra mechanism beats)")
+    if (dur < MIN_DURATION_SEC or dur > MAX_DURATION_SEC) and not has_ext_reason:
+        errors.append(
+            f"Runtime {dur:.2f}s outside {MIN_DURATION_SEC:.1f}-{MAX_DURATION_SEC:.1f}s target (set METADATA.extra_visual_beat_reason only for extra mechanism beats)"
+        )
 
     if vlines:
         lead_in = float(vlines[0]["t0"])
@@ -127,15 +150,17 @@ def audit_timeline_pacing(project_dir, allow_extended=False):
         tail_air = round(dur - float(vlines[-1]["t1"]), 3)
         if lead_in > 0.12:
             errors.append(f"Opening lead-in dead air {lead_in:.2f}s > 0.12s")
-        if hook_dur > MAX_HOOK_SEC:
+        if hook_dur < MIN_HOOK_SEC:
+            errors.append(f"Opening hook l1 too rushed ({hook_dur:.2f}s < safety floor {MIN_HOOK_SEC:.2f}s)")
+        elif hook_dur > MAX_HOOK_SEC:
             errors.append(f"Opening hook l1 takes {hook_dur:.2f}s (> strict max {MAX_HOOK_SEC:.2f}s); keep l1 <={MAX_HOOK_WORDS} words")
         if tail_air > 0.35:
             errors.append(f"Trailing dead air {tail_air:.2f}s > 0.35s at ending")
 
     for s in secs:
         bd = float(s.get("dur", 0))
-        if bd > 5.8 and not has_ext_reason:
-            errors.append(f"Beat '{s.get('id')}' drags for {bd:.2f}s (> 5.8s)")
+        if bd > 7.2 and not has_ext_reason:
+            errors.append(f"Beat '{s.get('id')}' drags for {bd:.2f}s (> 7.2s)")
 
     return {"errors": errors, "warnings": warnings, "dur": dur}
 
