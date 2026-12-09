@@ -168,11 +168,11 @@ TOPIC_BLUEPRINTS = [
         "archetype": "toaster_carriage",
         "palette": ("#422f2a", "#241917", "#120c0b", "#ff6b3d", "#f6be45"),
         "lines": [
-            {"id": "l1", "text": "That vintage coil holds your toast!"},
+            {"id": "l1", "text": "Magnets hold your toast!"},
             {"id": "l2", "text": "You would think plastic hooks hold your metal toast lever down."},
             {"id": "l3", "text": "Look under the metal tray. One copper coil sits beneath steel."},
             {"id": "l4", "text": "Heater power turns that wire coil into one strong magnet."},
-            {"id": "l5", "text": "When timers stop power, coiled springs snap bread straight up proving how"},
+            {"id": "l5", "text": "When timers stop power, strong coiled springs kick hot bread right up showing how"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "NO HOOKS · MAGNET HOLD"),
