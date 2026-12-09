@@ -11,7 +11,7 @@ sys.path.insert(0, CORE_DIR)
 from hdr_presets import write_studio_hdr  # noqa: E402
 from vault import load_vault, prioritize_topic_candidates  # noqa: E402
 
-VOICE_POOL = ["am_adam", "am_echo", "af_bella", "af_nicole", "bf_emma"]
+VOICE_POOL = ["am_adam", "am_echo", "af_bella", "af_heart", "bf_emma"]
 
 AESTHETIC_PALETTES = [
     {
@@ -378,10 +378,10 @@ TOPIC_BLUEPRINTS = [
         "archetype": "bellows_capillary",
         "palette": ("#402e28", "#221815", "#120c0a", "#ff6b3d", "#f6be45"),
         "lines": [
-            {"id": "l1", "text": "Liquid oil runs ovens!", "speed": 1.04},
+            {"id": "l1", "text": "Trapped oil runs ovens!", "speed": 1.04},
             {"id": "l2", "text": "You would think electric wires measure heat inside kitchen ovens."},
             {"id": "l3", "text": "Look behind that dial plate. One long thin copper tube runs."},
-            {"id": "l4", "text": "Oven heat swells liquid inside that copper bulb pushing metal bellows."},
+            {"id": "l4", "text": "Burner heat swells liquid inside that copper bulb pushing metal bellows."},
             {"id": "l5", "text": "Swollen ribs press levers that shut heat off clean explaining why"},
         ],
         "meta": {
@@ -500,9 +500,9 @@ TOPIC_BLUEPRINTS = [
         "lines": [
             {"id": "l1", "text": "Dark mazes catch smoke!", "speed": 0.96},
             {"id": "l2", "text": "You would think home smoke alarms sniff gas with chemical pads."},
-            {"id": "l3", "text": "Look under that vented cap. Black zigzags form light traps."},
+            {"id": "l3", "text": "Look under that vented cap. Angled dark walls form light traps."},
             {"id": "l4", "text": "Clean air lets infrared light shoot right past blind sensors."},
-            {"id": "l5", "text": "Drifting smoke grains bend stray beams across dark black diodes showing how"},
+            {"id": "l5", "text": "Drifting smoke ash throws stray beams across dark black diodes showing how"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "ZERO SMELL · LIGHT SCATTER"),
