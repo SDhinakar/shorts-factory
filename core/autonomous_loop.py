@@ -169,7 +169,8 @@ def check_and_replenish_buffer(min_days_ahead=3, per_day=3, privacy="unlisted", 
         }
 
     open_slots = generate_ist_slots(deficit, per_day=per_day, start_now=now_ist, occupied_utc=occupied_utc)
-    picked_specs = _pick_next_topics(deficit)
+    candidate_specs = _pick_next_topics(max(deficit + 4, deficit))
+    picked_specs = candidate_specs[:deficit]
     if len(picked_specs) < deficit:
         live_log(f"[BUFFER WARN] Only {len(picked_specs)} unique topic blueprints available for deficit={deficit}.", file=sys.stderr)
 
@@ -193,13 +194,17 @@ def check_and_replenish_buffer(min_days_ahead=3, per_day=3, privacy="unlisted", 
     created_results = []
     hist_path = DEFAULT_HISTORY
     vault_path = DEFAULT_VAULT
-    total_to_build = min(len(picked_specs), len(open_slots))
+    total_slots = len(open_slots)
+    slot_idx = 0
 
-    for idx, (spec, dt_ist) in enumerate(zip(picked_specs, open_slots), start=1):
+    for cand_idx, spec in enumerate(candidate_specs, start=1):
+        if slot_idx >= total_slots:
+            break
+        dt_ist = open_slots[slot_idx]
         slug = spec["slug"]
         dt_utc_str = dt_ist.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         ist_str = dt_ist.isoformat()
-        live_log(f"\n>>> [{idx}/{total_to_build}] Start [{slug}] -> target IST slot {ist_str}")
+        live_log(f"\n>>> [{slot_idx + 1}/{total_slots}] Start [{slug}] (cand {cand_idx}) -> target IST slot {ist_str}")
 
         rec = {
             "slug": slug,
@@ -249,6 +254,7 @@ def check_and_replenish_buffer(min_days_ahead=3, per_day=3, privacy="unlisted", 
                 rec["youtube_id"] = vid
                 rec["youtube_url"] = f"https://youtu.be/{vid}"
                 rec["status"] = "scheduled"
+                slot_idx += 1
                 live_log(f"[{slug}] Scheduled cleanly: id={vid} -> {ist_str}")
         except Exception as exc:
             err_msg = str(exc)
@@ -263,6 +269,9 @@ def check_and_replenish_buffer(min_days_ahead=3, per_day=3, privacy="unlisted", 
                         entry["status"] = rec["status"]
             save_json(hist_path, hist)
             live_log(f"[BUFFER WARN] Could not upload/schedule {slug}: {rec['error']}", file=sys.stderr)
+            if is_limit:
+                created_results.append(rec)
+                break
 
         created_results.append(rec)
 
