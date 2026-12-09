@@ -686,15 +686,31 @@ lines = json.load(open(lines_path, encoding="utf-8"))
 kokoro = Kokoro(MODEL, VOICES)
 os.makedirs(out_dir, exist_ok=True)
 dur = {}
+def _synth(ln_obj, spd):
+    a, srate = kokoro.create(ln_obj["text"], voice=ln_obj.get("voice", "am_michael"), speed=spd, lang=ln_obj.get("lang", "en-us"))
+    pk = float(np.abs(a).max()) if len(a) else 0.0
+    hits = np.where(np.abs(a) > pk * 0.02)[0]
+    if len(hits):
+        a = a[max(0, int(hits[0]) - int(0.03 * srate)) : min(len(a), int(hits[-1]) + int(0.08 * srate))]
+    return a, srate
+
 for ln in lines:
-    audio, sr = kokoro.create(ln["text"], voice=ln.get("voice", "am_michael"), speed=float(ln.get("speed", 1.09)), lang=ln.get("lang", "en-us"))
-    peak = float(np.abs(audio).max()) if len(audio) else 0.0
-    nz = np.where(np.abs(audio) > peak * 0.02)[0]
-    if len(nz):
-        audio = audio[max(0, int(nz[0]) - int(0.03 * sr)) : min(len(audio), int(nz[-1]) + int(0.08 * sr))]
+    spd = float(ln.get("speed", 1.09))
+    audio, sr = _synth(ln, spd)
+    cur_dur = len(audio) / sr if sr else 0.0
+    if ln["id"] == "l1" and (cur_dur < 1.53 or cur_dur > 1.67) and cur_dur > 0.2:
+        for _ in range(2):
+            adj = min(1.38, max(0.85, spd * (cur_dur / 1.60)))
+            if abs(adj - spd) < 0.01:
+                break
+            spd = adj
+            audio, sr = _synth(ln, spd)
+            cur_dur = len(audio) / sr
+            if 1.53 <= cur_dur <= 1.67:
+                break
     sf.write(os.path.join(out_dir, f"{ln['id']}.wav"), audio, sr)
     dur[ln['id']] = round(len(audio) / sr, 3)
-    print(f"{ln['id']} {dur[ln['id']]}s | {ln['text']}")
+    print(f"{ln['id']} {dur[ln['id']]}s (spd={spd:.2f}) | {ln['text']}")
 with open(os.path.join(out_dir, "dur.json"), "w", encoding="utf-8") as f:
     json.dump(dur, f, indent=2)
 print("wrote", os.path.join(out_dir, "dur.json"))

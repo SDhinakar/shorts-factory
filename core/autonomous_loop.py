@@ -1,5 +1,6 @@
 """Unified Autonomous Engine supporting daily metrics/buffer top-up and weekly competitor-driven batch production."""
 import argparse
+import importlib
 import json
 import os
 import subprocess
@@ -301,6 +302,16 @@ def check_and_replenish_buffer(min_days_ahead=3, per_day=3, privacy="unlisted", 
 def run_daily_mode(min_days_ahead=3, per_day=3, dry_run=False):
     live_log("=== AUTONOMOUS LOOP: DAILY MODE START ===")
     analyst_res = run_analyst(dry_run=dry_run)
+    if not dry_run and analyst_res and analyst_res.get("gate_check", {}).get("changes"):
+        import quality_gate as _qg
+        import auto_produce as _ap
+        import studio as _st
+        importlib.reload(_qg)
+        importlib.reload(_ap)
+        importlib.reload(_st)
+        global stage_project, prune_uploaded
+        stage_project = _st.stage_project
+        prune_uploaded = _st.prune_uploaded
     live_log("[ANALYST] Metrics & quality thresholds refreshed.")
     buffer_res = check_and_replenish_buffer(min_days_ahead=min_days_ahead, per_day=per_day, dry_run=dry_run)
     prune_res = prune_uploaded(dry_run=dry_run)
