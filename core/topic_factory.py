@@ -378,7 +378,7 @@ TOPIC_BLUEPRINTS = [
         "archetype": "bellows_capillary",
         "palette": ("#402e28", "#221815", "#120c0a", "#ff6b3d", "#f6be45"),
         "lines": [
-            {"id": "l1", "text": "Hot oil runs ovens!"},
+            {"id": "l1", "text": "Liquid oil runs ovens!", "speed": 1.04},
             {"id": "l2", "text": "You would think electric wires measure heat inside kitchen ovens."},
             {"id": "l3", "text": "Look behind that dial plate. One long thin copper tube runs."},
             {"id": "l4", "text": "Oven heat swells liquid inside that copper bulb pushing metal bellows."},
@@ -408,7 +408,7 @@ TOPIC_BLUEPRINTS = [
         "archetype": "winding_rotor",
         "palette": ("#242e3b", "#131922", "#090d12", "#38bdf8", "#ff6b3d"),
         "lines": [
-            {"id": "l1", "text": "Saltwater stops drum shake!"},
+            {"id": "l1", "text": "Moving liquid stops shake!", "speed": 0.96},
             {"id": "l2", "text": "You would think thick rubber blocks absorb violent spin shakes."},
             {"id": "l3", "text": "Look inside the tub rim. Heavy brine fills one hollow ring."},
             {"id": "l4", "text": "Heavy wet laundry throws spin centers off, lagging liquid behind."},
@@ -438,8 +438,8 @@ TOPIC_BLUEPRINTS = [
         "archetype": "toggle_click",
         "palette": ("#241f1c", "#14110f", "#070605", "#f6be45", "#fb923c"),
         "lines": [
-            {"id": "l1", "text": "Hidden springs balance doors!"},
-            {"id": "l2", "text": "You would think tight door hinges squeeze metal brackets stiff."},
+            {"id": "l1", "text": "Hidden springs balance doors!", "speed": 1.10},
+            {"id": "l2", "text": "You would think tight door hinges pinch metal frames shut."},
             {"id": "l3", "text": "Look inside the lower frame. Curved steel arms pull down."},
             {"id": "l4", "text": "Opening the glass door stretches coil springs across rolling cams."},
             {"id": "l5", "text": "Changing cam curves match heavy door drops every single inch showing how"},
@@ -468,11 +468,11 @@ TOPIC_BLUEPRINTS = [
         "archetype": "winding_rotor",
         "palette": ("#163340", "#0c1e27", "#050d12", "#22d3ee", "#34d399"),
         "lines": [
-            {"id": "l1", "text": "Clock springs rewind tape!"},
+            {"id": "l1", "text": "Clock springs rewind tape!", "speed": 1.07},
             {"id": "l2", "text": "You would think tight rubber cords drag heavy rulers back."},
             {"id": "l3", "text": "Look inside that plastic shell. Rolled steel coils fill center."},
-            {"id": "l4", "text": "Pulling marked metal blades out winds inner coils around brass."},
-            {"id": "l5", "text": "Pressing side release buttons makes coiled steel ribbons spin straight home showing how"},
+            {"id": "l4", "text": "Pulling marked metal blades tightens flat coils around brass."},
+            {"id": "l5", "text": "Pressing side release tabs makes that coiled ribbon whip straight home showing how"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "CLOCK SPRING · 25 FT PULL"),
@@ -498,11 +498,11 @@ TOPIC_BLUEPRINTS = [
         "archetype": "iris_blades",
         "palette": ("#0f2744", "#08172b", "#030a14", "#e0f2fe", "#38bdf8"),
         "lines": [
-            {"id": "l1", "text": "Dark mazes catch smoke!"},
+            {"id": "l1", "text": "Dark mazes catch smoke!", "speed": 0.96},
             {"id": "l2", "text": "You would think home smoke alarms sniff gas with chemical pads."},
             {"id": "l3", "text": "Look under that vented cap. Black zigzags form light traps."},
             {"id": "l4", "text": "Clean air lets infrared light shoot right past blind sensors."},
-            {"id": "l5", "text": "Drifting smoke grains bend stray beams onto light sensors showing how"},
+            {"id": "l5", "text": "Drifting smoke grains bend stray beams across dark black diodes showing how"},
         ],
         "meta": {
             "c1": ("01", "GO", "", "ZERO SMELL · LIGHT SCATTER"),
@@ -619,7 +619,7 @@ def _write_project_files(spec):
             "id": ln["id"],
             "text": ln["text"],
             "voice": voice,
-            "speed": float(ln.get("speed", max(1.13, pacing["speed"]) if ln["id"] == "l1" else pacing["speed"])),
+            "speed": float(ln.get("speed", max(1.04, min(1.08, pacing["speed"])) if ln["id"] == "l1" else pacing["speed"])),
             "lang": "en-us",
         }
         for ln in spec["lines"]
